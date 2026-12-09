@@ -1,0 +1,33 @@
+# Local time zone of the utility. The plan's clock hours use this zone.
+timezone = "America/Chicago"
+
+[prices]
+# "pjm" reads the PJM Data Miner 2 API and needs PJM_API_KEY.
+# "comed" reads the feed behind the ComEd day-ahead page and needs no key.
+source = "pjm"
+# PJM pricing node. The default is the ComEd zone.
+# pjm_pnode_id = 33092371
+# Per-kWh charges on top of the hourly supply price, in cents, such as
+# delivery, transmission, and the other per-kWh lines on your bill.
+retail_adder_cents = 0.0
+# Credit for exported solar: "supply" (hourly supply price), "retail"
+# (supply price plus the adder), or "zero".
+sell_mode = "supply"
+# Per-kWh export credit on top of the hourly price, in cents. The sell price
+# uses the credit only when sell_mode is "supply".
+sell_adder_cents = 0.0
+
+[tesla]
+region = "na"
+# The domain that serves /.well-known/appspecific/com.tesla.3p.public-key.pem.
+domain = "example.com"
+# Must match a redirect URI on the Tesla Fleet API app.
+redirect_uri = "https://example.com/callback"
+# Needed only when the account has more than one energy site.
+# energy_site_id = 0
+
+[schedule]
+# Minute past each hour when the sync runs.
+run_minute = 2
+# Retry interval after a failure, and while tomorrow's prices are due.
+retry_minutes = 15

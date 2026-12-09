@@ -1,0 +1,182 @@
+"""Fetch prices, build the rolling plan, and push the plan when the plan differs from the last push."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from . import tariff
+from .config import Config, secret
+from .prices import PriceSource, normalize_day
+from .prices.comed import ComEdSource
+from .prices.pjm import PjmSource
+from .tesla import FleetClient, TokenStore
+
+log = logging.getLogger(__name__)
+CACHE_DAYS = 3
+BACKUP_DIR = "backups"
+FIRST_PUSH_LABEL = "tariff-before-first-push"
+
+
+def make_source(cfg: Config, name: str | None = None) -> PriceSource:
+    name = name or cfg.source
+    if name == "comed":
+        return ComEdSource()
+    return PjmSource(secret("PJM_API_KEY"), cfg.pjm_pnode_id, cfg.timezone)
+
+
+def make_client(cfg: Config) -> FleetClient:
+    client_id = secret("TESLA_CLIENT_ID")
+    client_secret = secret("TESLA_CLIENT_SECRET")
+    if not client_id or not client_secret:
+        raise ValueError("set TESLA_CLIENT_ID and TESLA_CLIENT_SECRET")
+    return FleetClient(client_id, client_secret, cfg.tesla_region, TokenStore(cfg.data_dir / "tokens.json"))
+
+
+class State:
+    """Price cache and the digest of the last plan sent, kept in state.json."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.data: dict[str, Any] = json.loads(path.read_text()) if path.exists() else {}
+        self.data.setdefault("prices", {})
+
+    def prices(self, source: str, day: date) -> dict[int, float] | None:
+        entry = self.data["prices"].get(day.isoformat())
+        if not entry or entry["source"] != source:
+            return None
+        return {int(h): v for h, v in entry["hours"].items()}
+
+    def put_prices(self, source: str, day: date, hours: dict[int, float]) -> None:
+        self.data["prices"][day.isoformat()] = {"source": source, "hours": hours}
+        keep = sorted(self.data["prices"])[-CACHE_DAYS:]
+        self.data["prices"] = {k: self.data["prices"][k] for k in keep}
+
+    def save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.data, indent=2, sort_keys=True))
+        os.replace(tmp, self.path)
+
+
+def day_prices(source: PriceSource, state: State, day: date, cfg: Config) -> dict[int, float] | None:
+    cached = state.prices(source.name, day)
+    if cached is not None:
+        return cached
+    points = source.fetch_day(day)
+    if not points:
+        return None
+    hours = normalize_day(points, day, cfg.timezone)
+    state.put_prices(source.name, day, hours)
+    return hours
+
+
+def digest(plan: dict) -> str:
+    return hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
+
+
+@dataclass
+class SyncResult:
+    now: datetime
+    hourly_cents: dict[int, float]
+    plan: dict
+    has_tomorrow: bool
+    pushed: bool
+    unchanged: bool
+
+
+def sync_once(
+    cfg: Config,
+    *,
+    push: bool,
+    force: bool = False,
+    now: datetime | None = None,
+    source: PriceSource | None = None,
+    client: FleetClient | None = None,
+) -> SyncResult:
+    now = (now or datetime.now(cfg.timezone)).astimezone(cfg.timezone)
+    source = source or make_source(cfg)
+    state = State(cfg.data_dir / "state.json")
+
+    today = day_prices(source, state, now.date(), cfg)
+    if today is None:
+        raise RuntimeError(f"{source.name} has no prices for {now.date()}")
+    tomorrow = day_prices(source, state, now.date() + timedelta(days=1), cfg)
+
+    hourly = tariff.rolling_hours(now, today, tomorrow)
+    plan = tariff.build_tariff(
+        hourly,
+        retail_adder_cents=cfg.retail_adder_cents,
+        sell_mode=cfg.sell_mode,
+        sell_adder_cents=cfg.sell_adder_cents,
+    )
+    tariff.validate(plan)
+    plan_digest = digest(plan)
+    unchanged = plan_digest == state.data.get("last_digest")
+
+    pushed = False
+    if push and (force or not unchanged):
+        client = client or make_client(cfg)
+        site_id = cfg.energy_site_id or only_site_id(client)
+        if not list_backups(cfg):
+            path = save_backup(cfg, client, site_id, label=FIRST_PUSH_LABEL)
+            log.info("saved the rate plan Tesla held before the first push to %s", path)
+        client.set_tariff(site_id, plan)
+        state.data["last_digest"] = plan_digest
+        state.data["last_push"] = now.isoformat()
+        pushed = True
+        log.info("pushed the plan to energy site %s", site_id)
+    elif push:
+        log.info("the plan matches the last push, so nothing was sent")
+    state.save()
+    return SyncResult(now, hourly, plan, tomorrow is not None, pushed, unchanged)
+
+
+def only_site_id(client: FleetClient) -> int:
+    sites = client.energy_sites()
+    if len(sites) != 1:
+        ids = [s["energy_site_id"] for s in sites]
+        raise RuntimeError(f"found {len(sites)} energy sites {ids}; set tesla.energy_site_id")
+    return int(sites[0]["energy_site_id"])
+
+
+def list_backups(cfg: Config) -> list[Path]:
+    folder = cfg.data_dir / BACKUP_DIR
+    return sorted(folder.glob("*.json")) if folder.is_dir() else []
+
+
+def save_backup(cfg: Config, client: FleetClient, site_id: int, *, label: str = "tariff") -> Path:
+    """Save the rate plan Tesla holds for the site, as the tariff_rate call returns it."""
+    folder = cfg.data_dir / BACKUP_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(cfg.timezone).strftime("%Y%m%d-%H%M%S")
+    path = folder / f"{label}-{stamp}.json"
+    path.write_text(json.dumps(client.get_tariff(site_id), indent=2))
+    return path
+
+
+def backup_plan(saved: Any) -> dict:
+    """Return the tariff_content_v2 object inside a saved tariff_rate answer."""
+    plan = saved.get("response", saved) if isinstance(saved, dict) else None
+    if isinstance(plan, dict):
+        plan = plan.get("tariff_content_v2", plan)
+    if not isinstance(plan, dict) or "energy_charges" not in plan or "seasons" not in plan:
+        raise ValueError("the file does not hold a saved Tesla rate plan")
+    return plan
+
+
+def restore_backup(cfg: Config, client: FleetClient, site_id: int, path: Path) -> dict:
+    plan = backup_plan(json.loads(path.read_text()))
+    client.set_tariff(site_id, plan)
+    # The next sync compares its plan with the last digest, so the digest goes or the hourly plan would count as sent.
+    state = State(cfg.data_dir / "state.json")
+    state.data.pop("last_digest", None)
+    state.data["restored_from"] = path.name
+    state.save()
+    return plan

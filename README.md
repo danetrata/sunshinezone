@@ -1,0 +1,233 @@
+# sunshinezone: Hourly Price Battery Sync
+
+sunshinezone sends hourly electricity prices to a Tesla Powerwall as the site's rate plan. The Powerwall then plans its discharge and its solar export against the real price of each hour. The first price sources cover ComEd Hourly Pricing in northern Illinois. The service runs as one small container and has no Python dependencies outside the standard library.
+
+## What the service does
+
+Every hour, the service builds a rate plan with one time-of-use period per clock hour and sends the plan to Tesla through the Fleet API. The service skips the send when the plan matches the last plan sent.
+
+The plan always covers the next 24 hours. The hours still ahead today carry today's day-ahead prices. The hours already past carry tomorrow's prices once the market publishes them, and today's prices until then. Each hourly push moves the window forward one hour, so the Powerwall sees tomorrow morning's prices on the evening before.
+
+Each hour gets a buy price and a sell price:
+
+- **Buy price:** the hourly supply price plus `retail_adder_cents`, the per-kWh charges your bill adds on top of supply.
+- **Sell price:** the credit for exported energy, set by `sell_mode`. The sell price never exceeds the buy price, because Tesla requires buy to be at least sell.
+
+Tesla rounds a negative price up to zero, and the service does the same before the send.
+
+## What the service never changes
+
+The service calls only the rate plan endpoint. Grid charging, the operation mode, the backup reserve, and storm mode stay as you set them in the Tesla app. A Powerwall with grid charging turned off still charges from solar only.
+
+## Price sources
+
+| Source | Data | Key |
+| --- | --- | --- |
+| `pjm` | Day-ahead hourly locational marginal prices (LMPs) for one PJM pricing node, from the PJM Data Miner 2 API. The default node is the ComEd zone. | `PJM_API_KEY`, free with a PJM account |
+| `comed` | The day-ahead series that the ComEd Hourly Pricing website loads for its day-ahead page. ComEd publishes the next day's prices after 5 p.m. Central. | None |
+
+The `comed` feed is not part of the ComEd documented API, whose terms allow access only by the documented means. Use `pjm` for an installation you share.
+
+To use `pjm`, create an account on the PJM API portal at https://apiportal.pjm.com and subscribe to the Data Miner 2 API. The bootstrap script asks for the primary key and saves the key in `.env` as `PJM_API_KEY`.
+
+ComEd bills Hourly Pricing customers on real-time prices, and both sources give day-ahead prices. Day-ahead prices are the forecast that the market publishes the day before. The hourly price is the supply portion of the bill only. Capacity, delivery, and the other charges on the bill are not in the hourly price.
+
+## Set up
+
+You need a host that runs Docker and a domain that points at a web server with a certificate from a public certificate authority (CA). Setup has six steps. The scripts and the `setup` command do steps 2, 4, and 6. Steps 1, 3, and 5 need the Tesla app portal, your web server, and your bill.
+
+### 1. Create the Tesla Fleet API app
+
+Sign in to the Tesla app portal at `https://developer.tesla.com` with your Tesla account and create an application with these values:
+
+| Field | Value |
+| --- | --- |
+| Name | Any name. The Tesla sign-in page shows this name. |
+| Allowed origin | `https://<your domain>` |
+| Redirect URI | `https://<your domain>/callback` |
+| Scopes | `energy_device_data` and `energy_cmds`, the two energy product scopes |
+
+The portal checks the domain when you save the app. The portal rejects a domain without a valid certificate, and a domain that contains the word "tesla".
+
+Add a payment method in the billing settings of the app. Tesla disables an app that has no payment method or that passes its billing limit. Tesla bills the energy calls by usage and gives each account a monthly discount. An hourly sync sends at most 24 plans a day. Check the current prices on the portal and set a billing limit.
+
+Copy the client ID and the client secret for step 2.
+
+### 2. Run the bootstrap script
+
+Run these commands on the Docker host:
+
+```bash
+git clone https://github.com/danetrata/sunshinezone.git
+cd sunshinezone
+scripts/bootstrap.sh
+```
+
+The script asks for the client ID, the client secret, a PJM key, and your domain. Leave the PJM key empty to read prices from the ComEd feed. The script then does this work:
+
+- writes the secrets to `.env` with mode 600
+- writes `config.toml` with your domain, the redirect URI, and the price source
+- creates a P-256 key pair in `keys/`, with the private key at mode 600
+- builds the image and makes uid 65532, which runs the container, the owner of the `data` folder
+- prints the values for the Tesla app and a Caddy site block for step 3
+
+The script skips each piece of work that is already done and never overwrites a file. After a fix, run the script again. To answer the prompts in advance, set `SUNSHINEZONE_DOMAIN`, `TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, or `PJM_API_KEY` in the environment.
+
+Keep a backup of `keys/private-key.pem`. The service never reads the private key, but Tesla reads the public key when you register the domain in step 4.
+
+### 3. Serve the public key
+
+The Fleet API reads the public key from `https://<your domain>/.well-known/appspecific/com.tesla.3p.public-key.pem`.
+
+For Caddy, add the site block from step 2 and reload Caddy. To print the block again, run this command:
+
+```bash
+scripts/caddy-snippet.sh <your domain> keys/public-key.pem
+```
+
+The block serves the key and a short page at `/callback`, and the block refuses every other path. Any other web server can serve the contents of `keys/public-key.pem` at the key address. Never put `keys/private-key.pem` on the web server.
+
+### 4. Run the setup command
+
+```bash
+docker compose run --rm sunshinezone setup
+```
+
+The command works through six steps and stops at the first problem:
+
+1. Checks the config and the secrets.
+2. Fetches the public key from your domain and checks that the key uses the P-256 curve.
+3. Registers the domain with the Fleet API region.
+4. Prints a Tesla sign-in link. Open the link, sign in, and approve the scopes.
+5. Lists the energy sites on the account and picks the site.
+6. Saves the current rate plan to `data/backups/`, then prints a new plan without a send.
+
+At step 4, the browser opens your `/callback` page after the sign-in. Copy the full address from the address bar and paste the address at the prompt. At step 5, set `tesla.energy_site_id` in `config.toml` when the account has more than one site.
+
+After a fix, run the command again. The command skips the registration and the sign-in when both are done. Pass `--login` to sign in again, or `--register` to register again.
+
+### 5. Set the per-kWh charges from your bill
+
+The hourly price covers supply only. The bill adds per-kWh charges to each kWh you buy, and can add a credit to each kWh you export. Put both numbers in `config.toml`, in cents:
+
+```toml
+[prices]
+retail_adder_cents = 0.0   # the sum of the per-kWh rates on the bill
+sell_adder_cents = 0.0     # the flat credit for each exported kWh
+```
+
+Without the adders, the buy price equals the sell price in every hour. The Powerwall then has no reason to power the home from solar before the Powerwall exports.
+
+A ComEd Hourly Pricing bill prints each rate in dollars per kWh, so a rate of 0.01075 is 1.075 cents. Sort the charge lines into four groups:
+
+| Group | Bill lines | What to do |
+| --- | --- | --- |
+| Per-kWh charges | `Transmission Services Charge`, `Misc Procurement Components Chg`, `Distribution Facility Charge`, `IL Electricity Distribution Charge`, and each rider billed as kWh times a rate, such as `Energy Efficiency Programs`. The `Carbon-Free Energy Resource Adj` rate is negative. | Add the rates and convert the sum to cents for `retail_adder_cents`. |
+| Hourly supply | `Electricity Supply Charge` | Leave this line out, because the service fetches the hourly price. |
+| Export credits | `Net Metering Credit - Hourly Pricing` and `Net Metering Credit - Supply` | The first line pays the hourly price. The rate on the second line, in cents, is `sell_adder_cents`. |
+| Other charges | `Customer Charge`, `Standard Metering Charge`, `Capacity Charge` (billed per kW), `Purchased Electricity Adjustment` (a monthly factor), and the taxes | Leave these out, because the hour of use does not change them. |
+
+On each per-kWh line, the kWh times the rate equals the dollar amount, so you can check each rate. ComEd changes the rates from time to time. Check the adders again when a bill shows new rates.
+
+### 6. Send the first plan and start the service
+
+```bash
+docker compose run --rm sunshinezone plan
+docker compose run --rm sunshinezone push
+docker compose run --rm sunshinezone tariff
+docker compose up -d
+docker compose logs -f
+```
+
+The `plan` command prints the next 24 hours without a send. The `push` command sends the plan, and `tariff` reads the plan back from Tesla. When `data/backups/` is empty, `push` first saves the plan that Tesla holds. Then `docker compose up -d` starts the hourly sync.
+
+## Go back to a saved rate plan
+
+```bash
+docker compose stop
+docker compose run --rm sunshinezone restore
+docker compose run --rm sunshinezone restore /data/backups/<file>.json
+```
+
+The first `restore` lists the saved plans, and the second `restore` sends the named plan to Tesla. Stop the container first, because the hourly sync replaces the plan at its next run. Run `docker compose start` to resume the hourly sync.
+
+## Remove the app's access
+
+Remove the app from the list of third-party apps in your Tesla account, then delete `data/tokens.json`. Without the tokens, the service can make no call for your account.
+
+## How sunshinezone reaches the Powerwall
+
+sunshinezone never connects to the Powerwall or to the Gateway on your network. The service calls the Tesla Fleet API, and Tesla's cloud sends the rate plan to the Powerwall. A plan change in the Tesla app takes the same path.
+
+- **Registration:** the `register` step gets a token for the app with the OAuth client credentials grant. The step then calls `POST /api/1/partner_accounts` with your domain, and Tesla reads the public key from the domain.
+- **Sign-in:** the `login` step uses the OAuth authorization code flow. The redirect carries a one-time code, and the service trades the code for an access token and a refresh token.
+- **Renewal:** the `offline_access` scope grants the refresh token. The service renews the access token with the refresh token, so no second sign-in is needed.
+- **Calls:** the sync calls `GET /api/1/products` to find the site and `POST /api/1/energy_sites/<id>/time_of_use_settings` to send the plan. The `tariff` and `backup` commands call `GET /api/1/energy_sites/<id>/tariff_rate`.
+
+Energy site calls need no Vehicle Command Protocol signature, so the service never signs a call with the private key. When Tesla's cloud or your internet connection is down, the Powerwall keeps the last plan that Tesla sent.
+
+## Configure
+
+The bootstrap script writes `config.toml` and `.env` from the two example files. The table lists every key in `config.toml`.
+
+| Key | Purpose | Options |
+| --- | --- | --- |
+| `timezone` | The local zone of the plan's clock hours | An IANA zone name. Default `America/Chicago`. |
+| `prices.source` | Where the day-ahead prices come from | `pjm` (default) or `comed` |
+| `prices.pjm_pnode_id` | The PJM pricing node | Default `33092371`, the ComEd zone |
+| `prices.retail_adder_cents` | Per-kWh charges on top of supply, in cents | A number. Default `0.0`. |
+| `prices.sell_mode` | The credit for exported solar | `supply` (default) credits the supply price plus `sell_adder_cents`, `retail` credits the buy price, and `zero` credits nothing |
+| `prices.sell_adder_cents` | Per-kWh export credit on top of the hourly price, in cents, used with `sell_mode = "supply"` | A number. Default `0.0`. |
+| `tesla.region` | The Fleet API region | `na` (default), `eu`, or `cn` |
+| `tesla.domain` | The domain that serves the public key | A host name |
+| `tesla.redirect_uri` | The redirect URI on the Tesla app | A URL |
+| `tesla.energy_site_id` | The site that receives the plan | Needed only when the account has more than one energy site |
+| `schedule.run_minute` | The minute past each hour when the sync runs | Default `2` |
+| `schedule.retry_minutes` | The wait after a failure and while tomorrow's prices are due | Default `15` |
+
+The environment holds the secrets: `TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, and `PJM_API_KEY`. Each secret can also come from a file named in `<NAME>_FILE`, which suits Docker secrets.
+
+## Commands
+
+| Command | What the command does |
+| --- | --- |
+| `prices [--source pjm\|comed] [--tomorrow]` | Prints one day of day-ahead prices |
+| `compare [--tomorrow]` | Prints the ComEd and PJM day-ahead prices side by side |
+| `plan [--json]` | Builds the rate plan and prints the plan without a send |
+| `push [--force]` | Builds the rate plan and sends the plan once. `--force` sends an unchanged plan. |
+| `run` | Syncs every hour until stopped. The container runs this command by default. |
+| `login` | Signs in to Tesla and saves the tokens |
+| `register` | Registers the app domain with the Fleet API region |
+| `sites` | Lists the energy sites on the Tesla account |
+| `tariff` | Prints the rate plan that Tesla holds for the site |
+| `setup [--login] [--register]` | Runs the setup checks, the registration, and the sign-in, then saves the current plan and prints a new plan |
+| `check-domain [--key FILE]` | Checks that `tesla.domain` serves a P-256 public key, and that the key matches `FILE` when given |
+| `backup` | Saves the rate plan that Tesla holds into `data/backups/` |
+| `restore [FILE]` | Sends a saved rate plan back to Tesla, or lists the saved plans when `FILE` is left out |
+
+## Files the service keeps
+
+The service writes these files to the data folder:
+
+- **`tokens.json`:** the Tesla access and refresh tokens, with mode 0600. Tesla refresh tokens are single use, so the service saves each new token before the service uses the new token.
+- **`state.json`:** the cached day-ahead prices for the last three days, a digest of the last plan sent, and the registered domain.
+- **`backups/`:** the rate plans saved by `setup`, `backup`, and the first `push`, one JSON file each.
+
+Delete `tokens.json` and run `login` again to switch Tesla accounts.
+
+## Develop
+
+```bash
+pipenv install --dev
+pipenv run pytest
+```
+
+The tests in `tests/` use saved samples of the ComEd day-ahead feed.
+
+## Add a price source
+
+A price source is a class with a `name` attribute and a `fetch_day(day)` method. The method returns `PricePoint` objects for the hours of the local day, or `None` before the source publishes that day. The service maps the points onto clock hours and handles the daylight saving time changes. Register the source in `make_source` in `service.py`.
+
+## License
+
+MIT. See `LICENSE`.

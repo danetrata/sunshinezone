@@ -1,0 +1,9 @@
+services:
+  sunshinezone:
+    build: .
+    image: sunshinezone:local
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./config.toml:/config/config.toml:ro
+      - ./data:/data
