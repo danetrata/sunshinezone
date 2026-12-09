@@ -1,7 +1,7 @@
-"""Build a Tesla tariff_content_v2 rate plan from 24 hourly prices.
+"""Build a Tesla tariff_content_v2 rate plan from hourly prices.
 
 The plan repeats one 24-hour day across the whole week and year, with one
-time-of-use period per clock hour. Each push rolls the window forward, so the
+time-of-use period per priced clock hour. Each push rolls the window forward, so the
 hours still ahead today carry today's prices and the hours already past carry
 tomorrow's prices. The Powerwall therefore sees the next 24 hours at every push
 without the plan depending on Tesla's day-of-week numbering.
@@ -18,14 +18,16 @@ PLAN_CODE = "SUNSHINEZONE"
 def rolling_hours(
     now: datetime, today: dict[int, float], tomorrow: dict[int, float] | None
 ) -> dict[int, float]:
-    """Pick the price for each clock hour from the 24 hours that start at now's hour."""
+    """Pick the price for each clock hour from the 24 hours that start at now's hour.
+
+    An hour the source has not published yet is left out of the result.
+    """
     result = {}
     for h in range(24):
-        if h >= now.hour:
-            result[h] = today[h]
-        else:
-            # Before the next day's prices are out, today's price stands in for tomorrow's.
-            result[h] = (tomorrow or today)[h]
+        # Before the next day's prices are out, today's price stands in for tomorrow's.
+        day = today if h >= now.hour else (tomorrow or today)
+        if h in day:
+            result[h] = day[h]
     return result
 
 
@@ -38,7 +40,9 @@ def _dollars(cents: float) -> float:
     return round(max(cents, 0.0) / 100, 5)
 
 
-def _plan(rates: dict[str, float], name: str, utility: str, code: str) -> dict:
+def _plan(rates: dict[str, float], hours: list[int], name: str, utility: str, code: str) -> dict:
+    # Each period runs until the next priced hour, so an hour left out keeps the price of the hour before.
+    ends = {h: hours[(i + 1) % len(hours)] for i, h in enumerate(hours)}
     tou_periods = {
         period_label(h): {
             "periods": [
@@ -47,12 +51,12 @@ def _plan(rates: dict[str, float], name: str, utility: str, code: str) -> dict:
                     "toDayOfWeek": 6,
                     "fromHour": h,
                     "fromMinute": 0,
-                    "toHour": (h + 1) % 24,
+                    "toHour": ends[h],
                     "toMinute": 0,
                 }
             ]
         }
-        for h in range(24)
+        for h in hours
     }
     return {
         "version": 1,
@@ -85,20 +89,21 @@ def build_tariff(
     utility: str = "ComEd",
     name: str = "ComEd Hourly Pricing",
 ) -> dict:
-    """Return the tariff_content_v2 object for 24 hourly supply prices in cents per kWh.
+    """Return the tariff_content_v2 object for hourly supply prices in cents per kWh.
 
     The buy price is the supply price plus the retail adder. The sell price
     follows sell_mode: "supply" credits the supply price plus the sell adder,
     "retail" credits the buy price, and "zero" credits nothing. The sell price
     never exceeds the buy price, because Tesla requires buy to be at least sell.
     """
-    if sorted(hourly_cents) != list(range(24)):
-        raise ValueError("build_tariff needs a price for each hour 0 to 23")
+    hours = sorted(hourly_cents)
+    if not hours or not set(hours) <= set(range(24)):
+        raise ValueError("build_tariff needs prices for clock hours 0 to 23")
     if sell_mode not in SELL_MODES:
         raise ValueError(f"sell_mode must be one of {SELL_MODES}, not {sell_mode!r}")
 
     buy, sell = {}, {}
-    for h in range(24):
+    for h in hours:
         supply = hourly_cents[h]
         buy_price = _dollars(supply + retail_adder_cents)
         if sell_mode == "supply":
@@ -110,8 +115,8 @@ def build_tariff(
         buy[period_label(h)] = buy_price
         sell[period_label(h)] = min(sell_price, buy_price)
 
-    plan = _plan(buy, name, utility, PLAN_CODE)
-    plan["sell_tariff"] = _plan(sell, f"{name} (export)", utility, PLAN_CODE)
+    plan = _plan(buy, hours, name, utility, PLAN_CODE)
+    plan["sell_tariff"] = _plan(sell, hours, f"{name} (export)", utility, PLAN_CODE)
     return plan
 
 
@@ -122,9 +127,13 @@ def validate(plan: dict) -> None:
         rates = side["energy_charges"]["Summer"]["rates"]
         if set(periods) != set(rates):
             raise ValueError("every period needs a rate and every rate needs a period")
-        covered = sorted(p["periods"][0]["fromHour"] for p in periods.values())
-        if covered != list(range(24)):
-            raise ValueError(f"the periods leave a gap or overlap: {covered}")
+        covered = []
+        for p in periods.values():
+            start, end = p["periods"][0]["fromHour"], p["periods"][0]["toHour"]
+            span = (end - start) % 24 or 24
+            covered += [(start + i) % 24 for i in range(span)]
+        if sorted(covered) != list(range(24)):
+            raise ValueError(f"the periods leave a gap or overlap: {sorted(covered)}")
         if any(v < 0 for v in rates.values()):
             raise ValueError("a rate is negative")
     buy = plan["energy_charges"]["Summer"]["rates"]

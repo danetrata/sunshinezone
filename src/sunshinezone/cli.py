@@ -47,8 +47,12 @@ def cmd_prices(cfg, args) -> int:
         return 1
     print(f"{source.name} day-ahead prices for {day} (cents per kWh, supply only)")
     for h in range(24):
-        print(f"  {h:02d}:00  {hours[h]:6.2f}")
+        print(f"  {h:02d}:00  {fmt(hours.get(h), 6)}")
     return 0
+
+
+def fmt(value: float | None, width: int) -> str:
+    return f"{value:{width}.2f}" if value is not None else "-".rjust(width)
 
 
 def cmd_compare(cfg, args) -> int:
@@ -63,11 +67,11 @@ def cmd_compare(cfg, args) -> int:
             continue
         points = source.fetch_day(day)
         if points:
-            columns[name] = normalize_day(points, day, cfg.timezone)
+            columns[name] = normalize_day(points, day, cfg.timezone, allow_trailing_gap=True)
     print(f"day-ahead prices for {day} (cents per kWh)")
     print("  hour   " + "  ".join(f"{n:>7}" for n in columns))
     for h in range(24):
-        print(f"  {h:02d}:00  " + "  ".join(f"{columns[n][h]:7.2f}" for n in columns))
+        print(f"  {h:02d}:00  " + "  ".join(fmt(columns[n].get(h), 7) for n in columns))
     return 0
 
 
@@ -79,6 +83,9 @@ def print_plan(result) -> None:
     for h in range(24):
         mark = "  <- now" if h == result.now.hour else ""
         label = period_label(h)
+        if label not in buy:
+            print(f"  {h:02d}:00  {fmt(None, 8)}   not published, so the hour before covers it{mark}")
+            continue
         print(f"  {h:02d}:00  {result.hourly_cents[h]:8.2f}   {buy[label]:9.5f}   {sell[label]:10.5f}{mark}")
 
 

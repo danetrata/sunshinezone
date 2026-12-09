@@ -13,7 +13,8 @@ from typing import Any
 
 from . import tariff
 from .config import Config, secret
-from .prices import PriceSource, normalize_day
+from .http import HttpError
+from .prices import IncompletePrices, PriceSource, normalize_day
 from .prices.comed import ComEdSource
 from .prices.pjm import PjmSource
 from .tesla import FleetClient, TokenStore
@@ -66,13 +67,24 @@ class State:
 
 
 def day_prices(source: PriceSource, state: State, day: date, cfg: Config) -> dict[int, float] | None:
+    """Return a day's prices from the cache, and fetch the day again until every hour is in."""
     cached = state.prices(source.name, day)
-    if cached is not None:
+    if cached is not None and len(cached) == 24:
         return cached
-    points = source.fetch_day(day)
+    try:
+        points = source.fetch_day(day)
+    except (HttpError, IncompletePrices, OSError):
+        if cached is None:
+            raise
+        log.warning("could not refetch %s for its missing hours, so the cached prices stand", day, exc_info=True)
+        return cached
     if not points:
-        return None
-    hours = normalize_day(points, day, cfg.timezone)
+        return cached
+    hours = normalize_day(points, day, cfg.timezone, allow_trailing_gap=True)
+    if cached is not None and len(hours) <= len(cached):
+        return cached
+    if cached is not None:
+        log.info("backfilled %s hour(s) %s", day, sorted(set(hours) - set(cached)))
     state.put_prices(source.name, day, hours)
     return hours
 

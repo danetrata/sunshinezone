@@ -71,14 +71,22 @@ class FakeClient:
 
 # ComEd feed
 
-def test_comed_series_reads_central_wall_clock_hours():
+def test_comed_series_reads_hour_endings():
     points = parse_series((FIXTURES / "comed_daynext_2026-12-09.txt").read_text())
     assert len(points) == 24
-    assert points[0].start == datetime(2026, 12, 9, 0, 0, tzinfo=CHICAGO)
-    # The site's table for 9 Dec 2026 lists 11.1 cents at 7:00 a.m.
-    assert points[7].start.hour == 7 and points[7].cents_per_kwh == 11.1
-    hours = normalize_day(points, date(2026, 12, 9), CHICAGO)
-    assert hours[7] == 11.1 and len(hours) == 24
+    # The first label, 12:00 a.m., ends the hour that starts at 11 p.m. the evening before.
+    assert points[0].start == datetime(2026, 12, 8, 23, 0, tzinfo=CHICAGO)
+    # The site's table for 9 Dec 2026 lists 11.1 cents for the hour ending 7:00 a.m.
+    assert points[7].start.hour == 6 and points[7].cents_per_kwh == 11.1
+    day = date(2026, 12, 9)
+    hours = normalize_day([q for q in points if q.start.date() == day], day, CHICAGO, allow_trailing_gap=True)
+    assert hours[6] == 11.1 and sorted(hours) == list(range(23))
+
+
+def test_comed_series_keeps_the_hour_before_spring_forward():
+    # 3:00 a.m. on 14 Mar 2027 ends the hour that starts at 1:00 a.m. standard time.
+    points = parse_series("[[Date.UTC(2027,2,14,3,0,0), 4.0]]")
+    assert points[0].start == datetime(2027, 3, 14, 1, 0, tzinfo=CHICAGO)
 
 
 def test_comed_series_accepts_negative_prices():
@@ -108,6 +116,28 @@ def test_normalize_refuses_a_missing_hour():
     with pytest.raises(IncompletePrices):
         normalize_day(points, day, CHICAGO)
 
+
+
+def test_normalize_leaves_out_unpublished_hours_at_the_end_of_the_day():
+    day = date(2026, 12, 9)
+    points = hourly_points(day, [3.0] * 24)[:-1]
+    hours = normalize_day(points, day, CHICAGO, allow_trailing_gap=True)
+    assert sorted(hours) == list(range(23))
+
+
+def test_normalize_refuses_a_gap_before_the_end_of_the_day():
+    day = date(2026, 12, 9)
+    points = hourly_points(day, [3.0] * 24)
+    del points[12]
+    with pytest.raises(IncompletePrices):
+        normalize_day(points, day, CHICAGO, allow_trailing_gap=True)
+
+
+def test_normalize_refuses_a_long_trailing_gap():
+    day = date(2026, 12, 9)
+    points = hourly_points(day, [3.0] * 24)[:-4]
+    with pytest.raises(IncompletePrices):
+        normalize_day(points, day, CHICAGO, allow_trailing_gap=True)
 
 def test_normalize_spring_forward_fills_the_skipped_hour():
     day = date(2027, 3, 14)
@@ -188,6 +218,25 @@ def test_plan_periods_cover_the_day_once():
     assert (last["fromHour"], last["toHour"]) == (23, 0)
     assert all(p["periods"][0]["fromDayOfWeek"] == 0 and p["periods"][0]["toDayOfWeek"] == 6 for p in periods.values())
 
+
+
+def test_rolling_hours_leaves_out_an_unpublished_hour():
+    today = {h: 1.0 for h in range(23)}
+    now = datetime(2026, 12, 9, 10, 44, tzinfo=CHICAGO)
+    hours = tariff.rolling_hours(now, today, None)
+    assert 23 not in hours and len(hours) == 23
+
+
+def test_plan_without_the_last_hour_extends_the_hour_before():
+    hourly = {h: 2.0 + h for h in range(23)}
+    plan = tariff.build_tariff(hourly, retail_adder_cents=6.0, sell_mode="supply")
+    tariff.validate(plan)
+    periods = plan["seasons"]["Summer"]["tou_periods"]
+    assert "HOUR_23" not in periods
+    last = periods["HOUR_22"]["periods"][0]
+    assert (last["fromHour"], last["toHour"]) == (22, 0)
+    sell = plan["sell_tariff"]["seasons"]["Summer"]["tou_periods"]
+    assert sell["HOUR_22"]["periods"][0]["toHour"] == 0
 
 def test_validate_catches_a_gap():
     plan = tariff.build_tariff({h: 3.0 for h in range(24)}, retail_adder_cents=0, sell_mode="supply")
@@ -410,3 +459,41 @@ def test_setup_stops_at_the_first_step_without_secrets(tmp_path, monkeypatch, ca
     out = capsys.readouterr().out
     assert "set TESLA_CLIENT_ID in .env" in out and "set TESLA_CLIENT_SECRET in .env" in out
     assert "2/6" not in out
+
+
+def test_sync_backfills_an_hour_once_the_source_publishes_it(tmp_path):
+    cfg = make_config(tmp_path)
+    day = date(2026, 12, 9)
+    full = hourly_points(day, [float(h) for h in range(24)])
+    source = FakeSource({day: full[:-1]})
+    now = datetime(2026, 12, 9, 10, 44, tzinfo=CHICAGO)
+
+    first = sync_once(cfg, push=False, now=now, source=source)
+    assert "HOUR_23" not in first.plan["energy_charges"]["Summer"]["rates"]
+
+    source.days[day] = full
+    second = sync_once(cfg, push=False, now=now + timedelta(hours=2), source=source)
+    assert second.hourly_cents[23] == 23.0
+    assert not second.unchanged
+
+    calls = source.calls
+    sync_once(cfg, push=False, now=now + timedelta(hours=3), source=source)
+    fetched_today = source.calls - calls
+    assert fetched_today == 1  # only tomorrow is asked for, since today is complete
+
+
+def test_sync_keeps_cached_hours_when_a_refetch_fails(tmp_path):
+    cfg = make_config(tmp_path)
+    day = date(2026, 12, 9)
+    source = FakeSource({day: hourly_points(day, [3.0] * 23)})
+    now = datetime(2026, 12, 9, 10, 44, tzinfo=CHICAGO)
+    sync_once(cfg, push=False, now=now, source=source)
+
+    def broken(d):
+        if d == day:
+            raise OSError("network down")
+        return None
+
+    source.fetch_day = broken
+    result = sync_once(cfg, push=False, now=now + timedelta(hours=1), source=source)
+    assert len(result.hourly_cents) == 23

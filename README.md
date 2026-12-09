@@ -24,11 +24,20 @@ The service calls only the rate plan endpoint. Grid charging, the operation mode
 | Source | Data | Key |
 | --- | --- | --- |
 | `pjm` | Day-ahead hourly locational marginal prices (LMPs) for one PJM pricing node, from the PJM Data Miner 2 API. The default node is the ComEd zone. | `PJM_API_KEY`, free with a PJM account |
-| `comed` | The day-ahead series that the ComEd Hourly Pricing website loads for its day-ahead page. ComEd publishes the next day's prices after 5 p.m. Central. | None |
+| `comed` | The day-ahead series that the ComEd Hourly Pricing website loads for its day-ahead page. ComEd publishes the next day's prices at about 4:30 p.m. Central. | None |
 
 The `comed` feed is not part of the ComEd documented API, whose terms allow access only by the documented means. Use `pjm` for an installation you share.
 
-To use `pjm`, create an account on the PJM API portal at https://apiportal.pjm.com and subscribe to the Data Miner 2 API. The bootstrap script asks for the primary key and saves the key in `.env` as `PJM_API_KEY`.
+Both sources follow the PJM market day, which runs on Eastern time. In the Central zone, the hour from 11 p.m. to midnight arrives with the next day's prices. Until a source publishes an hour, the plan leaves the hour out, and the period of the hour before covers the gap. Each sync fetches an incomplete day again and adds the hour once the source publishes the hour.
+
+To use `pjm`, get a key for the Data Miner 2 API:
+
+1. Create an account in PJM Account Manager at https://accountmanager.pjm.com. Without a PJM member company, choose `PJM Public` as the only tool.
+2. Email PJM to request Data Miner 2 API access for the account. The PJM Data Miner 2 API guide gives the address and the statement to include.
+3. After PJM grants access, sign in to PJM Account Manager, open the `My Tools` menu, and select `Data Miner 2`. The link signs you in to the API portal.
+4. On the portal, open `Profile` and copy the primary key of the Data Miner 2 subscription.
+
+The bootstrap script asks for the primary key and saves the key in `.env` as `PJM_API_KEY`.
 
 ComEd bills Hourly Pricing customers on real-time prices, and both sources give day-ahead prices. Day-ahead prices are the forecast that the market publishes the day before. The hourly price is the supply portion of the bill only. Capacity, delivery, and the other charges on the bill are not in the hourly price.
 
