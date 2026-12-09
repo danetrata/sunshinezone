@@ -86,13 +86,16 @@ def build_tariff(
     retail_adder_cents: float,
     sell_mode: str,
     sell_adder_cents: float = 0.0,
+    supply_adjustment_cents: float = 0.0,
     utility: str = "ComEd",
     name: str = "ComEd Hourly Pricing",
 ) -> dict:
     """Return the tariff_content_v2 object for hourly supply prices in cents per kWh.
 
-    The buy price is the supply price plus the retail adder. The sell price
-    follows sell_mode: "supply" credits the supply price plus the sell adder,
+    The supply adjustment is a monthly supply charge that the bill adds to each
+    kWh bought and each kWh exported. The buy price is the adjusted supply
+    price plus the retail adder. The sell price follows sell_mode: "supply"
+    credits the adjusted supply price plus the sell adder,
     "retail" credits the buy price, and "zero" credits nothing. The sell price
     never exceeds the buy price, because Tesla requires buy to be at least sell.
     """
@@ -104,7 +107,7 @@ def build_tariff(
 
     buy, sell = {}, {}
     for h in hours:
-        supply = hourly_cents[h]
+        supply = hourly_cents[h] + supply_adjustment_cents
         buy_price = _dollars(supply + retail_adder_cents)
         if sell_mode == "supply":
             sell_price = _dollars(supply + sell_adder_cents)

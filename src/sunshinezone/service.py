@@ -127,6 +127,7 @@ def sync_once(
         retail_adder_cents=cfg.retail_adder_cents,
         sell_mode=cfg.sell_mode,
         sell_adder_cents=cfg.sell_adder_cents,
+        supply_adjustment_cents=cfg.supply_adjustment_cents,
     )
     tariff.validate(plan)
     plan_digest = digest(plan)

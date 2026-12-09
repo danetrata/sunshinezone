@@ -10,7 +10,7 @@ The plan always covers the next 24 hours. The hours still ahead today carry toda
 
 Each hour gets a buy price and a sell price:
 
-- **Buy price:** the hourly supply price plus `retail_adder_cents`, the per-kWh charges your bill adds on top of supply.
+- **Buy price:** the hourly supply price plus `supply_adjustment_cents` and `retail_adder_cents`. Together, the two values hold the per-kWh charges your bill adds on top of supply.
 - **Sell price:** the credit for exported energy, set by `sell_mode`. The sell price never exceeds the buy price, because Tesla requires buy to be at least sell.
 
 Tesla rounds a negative price up to zero, and the service does the same before the send.
@@ -119,27 +119,29 @@ After a fix, run the command again. The command skips the registration and the s
 
 ### 5. Set the per-kWh charges from your bill
 
-The hourly price covers supply only. The bill adds per-kWh charges to each kWh you buy, and can add a credit to each kWh you export. Put both numbers in `config.toml`, in cents:
+The hourly price covers supply only. The bill adds per-kWh charges to each kWh you buy, and can add a credit to each kWh you export. One supply charge changes every month and applies to both. Put the three numbers in `config.toml`, in cents:
 
 ```toml
 [prices]
-retail_adder_cents = 0.0   # the sum of the per-kWh rates on the bill
-sell_adder_cents = 0.0     # the flat credit for each exported kWh
+retail_adder_cents = 0.0       # the sum of the per-kWh rates on the bill
+sell_adder_cents = 0.0         # the flat credit for each exported kWh
+supply_adjustment_cents = 0.0  # the monthly adjustment on each kWh bought and exported
 ```
 
 Without the adders, the buy price equals the sell price in every hour. The Powerwall then has no reason to power the home from solar before the Powerwall exports.
 
-A ComEd Hourly Pricing bill prints each rate in dollars per kWh, so a rate of 0.01075 is 1.075 cents. Sort the charge lines into five groups:
+A ComEd Hourly Pricing bill prints each rate in dollars per kWh, so a rate of 0.01075 is 1.075 cents. Sort the charge lines into six groups:
 
 | Group | Bill lines | What to do |
 | --- | --- | --- |
 | Per-kWh charges | `Transmission Services Charge`, `Misc Procurement Components Chg`, `Distribution Facility Charge`, `IL Electricity Distribution Charge`, and each rider billed as kWh times a rate, such as `Energy Efficiency Programs`. The `Carbon-Free Energy Resource Adj` rate is negative. | Add the rates and convert the sum to cents for `retail_adder_cents`. |
 | Per-kWh taxes | `State Tax` and `Municipal Tax`. The bill prints only the dollar amount of each tax. | Divide each tax by the kWh delivered and add the results to `retail_adder_cents`. Leave the taxes out of `sell_adder_cents`, because the taxes apply to the kWh you buy. |
 | Hourly supply | `Electricity Supply Charge` | Leave this line out, because the service fetches the hourly price. |
-| Export credits | `Net Metering Credit - Hourly Pricing` and `Net Metering Credit - Supply` | The first line pays the hourly price. The rate on the second line, in cents, is `sell_adder_cents`. |
-| Other charges | `Customer Charge`, `Standard Metering Charge`, `Capacity Charge` (billed per kW), `Purchased Electricity Adjustment` (a monthly factor), and `Franchise Cost` (a percentage of other charges) | Leave these out, because the hour of use does not change them. |
+| Monthly supply adjustment | `Purchased Electricity Adjustment`. The bill prints only the dollar amount, and the amount can be negative. | Divide the amount by the kWh delivered and convert the result to cents for `supply_adjustment_cents`. |
+| Export credits | `Net Metering Credit - Hourly Pricing` and `Net Metering Credit - Supply` | The first line pays the hourly price. The rate on the second line, in cents, includes the monthly adjustment. Subtract `supply_adjustment_cents` from that rate to get `sell_adder_cents`. |
+| Other charges | `Customer Charge`, `Standard Metering Charge`, `Capacity Charge` (billed per kW), and `Franchise Cost` (a percentage of other charges) | Leave these out, because the hour of use does not change them. |
 
-On each per-kWh line, the kWh times the rate equals the dollar amount, so you can check each rate. ComEd changes the rates from time to time. Check the adders again when a bill shows new rates.
+On each per-kWh line, the kWh times the rate equals the dollar amount, so you can check each rate. ComEd changes the rates from time to time. Check the adders again when a bill shows new rates. Update `supply_adjustment_cents` from each new bill.
 
 Take the adders from your own bill, not from another household's bill. The hourly price is the same across the ComEd zone. The state tax is the same across Illinois, at 0.330 cents per kWh for the first 2,000 kWh of a month. The municipal tax and the franchise cost depend on the town, and the delivery rates depend on the rate class, such as single-family or multi-family. A bill from another utility has its own lines and rates.
 
@@ -194,6 +196,7 @@ The bootstrap script writes `config.toml` and `.env` from the two example files.
 | `prices.retail_adder_cents` | Per-kWh charges on top of supply, in cents | A number. Default `0.0`. |
 | `prices.sell_mode` | The credit for exported solar | `supply` (default) credits the supply price plus `sell_adder_cents`, `retail` credits the buy price, and `zero` credits nothing |
 | `prices.sell_adder_cents` | Per-kWh export credit on top of the hourly price, in cents, used with `sell_mode = "supply"` | A number. Default `0.0`. |
+| `prices.supply_adjustment_cents` | Monthly supply adjustment on each kWh bought and exported, in cents | A number, negative in some months. Default `0.0`. |
 | `tesla.region` | The Fleet API region | `na` (default), `eu`, or `cn` |
 | `tesla.domain` | The domain that serves the public key | A host name |
 | `tesla.redirect_uri` | The redirect URI on the Tesla app | A URL |

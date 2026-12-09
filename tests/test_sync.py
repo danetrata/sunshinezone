@@ -203,6 +203,27 @@ def test_sell_adder_never_lifts_sell_above_buy():
     assert sell["HOUR_05"] == pytest.approx(buy["HOUR_05"])
 
 
+def test_supply_adjustment_moves_buy_and_sell_together():
+    hourly = {h: 3.0 for h in range(24)}
+    plan = tariff.build_tariff(
+        hourly, retail_adder_cents=6.0, sell_mode="supply", sell_adder_cents=1.3, supply_adjustment_cents=1.2
+    )
+    tariff.validate(plan)
+    buy = plan["energy_charges"]["Summer"]["rates"]
+    sell = plan["sell_tariff"]["energy_charges"]["Summer"]["rates"]
+    assert buy["HOUR_05"] == pytest.approx(0.102)
+    assert sell["HOUR_05"] == pytest.approx(0.055)
+
+
+def test_negative_supply_adjustment_lowers_both_prices():
+    hourly = {h: 3.0 for h in range(24)}
+    plan = tariff.build_tariff(
+        hourly, retail_adder_cents=6.0, sell_mode="supply", sell_adder_cents=1.3, supply_adjustment_cents=-0.4
+    )
+    assert plan["energy_charges"]["Summer"]["rates"]["HOUR_05"] == pytest.approx(0.086)
+    assert plan["sell_tariff"]["energy_charges"]["Summer"]["rates"]["HOUR_05"] == pytest.approx(0.039)
+
+
 @pytest.mark.parametrize("mode", ["retail", "zero"])
 def test_sell_adder_applies_only_to_supply_mode(mode):
     hourly = {h: 3.0 for h in range(24)}
@@ -323,6 +344,16 @@ def test_config_reads_the_sell_adder(tmp_path):
     assert config.load(str(path)).sell_adder_cents == pytest.approx(2.5)
     path.write_text('[prices]\nsource = "comed"\n')
     assert config.load(str(path)).sell_adder_cents == 0.0
+
+
+def test_config_reads_the_supply_adjustment(tmp_path):
+    from sunshinezone import config
+
+    path = tmp_path / "config.toml"
+    path.write_text('[prices]\nsource = "comed"\nsupply_adjustment_cents = -0.37\n')
+    assert config.load(str(path)).supply_adjustment_cents == pytest.approx(-0.37)
+    path.write_text('[prices]\nsource = "comed"\n')
+    assert config.load(str(path)).supply_adjustment_cents == 0.0
 
 
 # Backups

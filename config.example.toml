@@ -16,6 +16,9 @@ sell_mode = "supply"
 # Per-kWh export credit on top of the hourly price, in cents. The sell price
 # uses the credit only when sell_mode is "supply".
 sell_adder_cents = 0.0
+# Purchased Electricity Adjustment, in cents per kWh. ComEd sets the value
+# each month. The service adds the value to the buy price and the sell price.
+supply_adjustment_cents = 0.0
 
 [tesla]
 region = "na"

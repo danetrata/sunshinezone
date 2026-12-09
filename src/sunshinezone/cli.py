@@ -118,11 +118,12 @@ def next_wake(cfg, now: datetime, has_tomorrow: bool, failed: bool) -> datetime:
 
 def cmd_run(cfg, args) -> int:
     log.info(
-        "starting: source=%s sell_mode=%s adder=%.3f cents sell_adder=%.3f cents",
+        "starting: source=%s sell_mode=%s adder=%.3f cents sell_adder=%.3f cents adjustment=%.3f cents",
         cfg.source,
         cfg.sell_mode,
         cfg.retail_adder_cents,
         cfg.sell_adder_cents,
+        cfg.supply_adjustment_cents,
     )
     while True:
         now = datetime.now(cfg.timezone)
@@ -269,7 +270,7 @@ def cmd_setup(cfg, args) -> int:
     print("saved the current rate plan to", save_backup(cfg, client, site_id))
     print_plan(sync_once(cfg, push=False))
     print("\nSetup is done and nothing was sent to Tesla. Next steps:")
-    print("  1. Set prices.retail_adder_cents and prices.sell_adder_cents from your bill.")
+    print("  1. Set the three per-kWh values under [prices] from your bill.")
     print("  2. Check the plan:        docker compose run --rm sunshinezone plan")
     print("  3. Send it once:          docker compose run --rm sunshinezone push")
     print("  4. Start the hourly sync: docker compose up -d")

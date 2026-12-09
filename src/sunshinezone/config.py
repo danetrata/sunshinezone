@@ -39,6 +39,7 @@ class Config:
     run_minute: int
     retry_minutes: int
     sell_adder_cents: float = 0.0
+    supply_adjustment_cents: float = 0.0
 
 
 def load(path: str | None = None) -> Config:
@@ -63,6 +64,7 @@ def load(path: str | None = None) -> Config:
         retail_adder_cents=float(prices.get("retail_adder_cents", 0.0)),
         sell_mode=sell_mode,
         sell_adder_cents=float(prices.get("sell_adder_cents", 0.0)),
+        supply_adjustment_cents=float(prices.get("supply_adjustment_cents", 0.0)),
         pjm_pnode_id=int(prices.get("pjm_pnode_id", COMED_ZONE_PNODE_ID)),
         tesla_region=tesla.get("region", "na"),
         tesla_redirect_uri=tesla.get("redirect_uri", ""),
