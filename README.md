@@ -118,16 +118,21 @@ sell_adder_cents = 0.0     # the flat credit for each exported kWh
 
 Without the adders, the buy price equals the sell price in every hour. The Powerwall then has no reason to power the home from solar before the Powerwall exports.
 
-A ComEd Hourly Pricing bill prints each rate in dollars per kWh, so a rate of 0.01075 is 1.075 cents. Sort the charge lines into four groups:
+A ComEd Hourly Pricing bill prints each rate in dollars per kWh, so a rate of 0.01075 is 1.075 cents. Sort the charge lines into five groups:
 
 | Group | Bill lines | What to do |
 | --- | --- | --- |
 | Per-kWh charges | `Transmission Services Charge`, `Misc Procurement Components Chg`, `Distribution Facility Charge`, `IL Electricity Distribution Charge`, and each rider billed as kWh times a rate, such as `Energy Efficiency Programs`. The `Carbon-Free Energy Resource Adj` rate is negative. | Add the rates and convert the sum to cents for `retail_adder_cents`. |
+| Per-kWh taxes | `State Tax` and `Municipal Tax`. The bill prints only the dollar amount of each tax. | Divide each tax by the kWh delivered and add the results to `retail_adder_cents`. Leave the taxes out of `sell_adder_cents`, because the taxes apply to the kWh you buy. |
 | Hourly supply | `Electricity Supply Charge` | Leave this line out, because the service fetches the hourly price. |
 | Export credits | `Net Metering Credit - Hourly Pricing` and `Net Metering Credit - Supply` | The first line pays the hourly price. The rate on the second line, in cents, is `sell_adder_cents`. |
-| Other charges | `Customer Charge`, `Standard Metering Charge`, `Capacity Charge` (billed per kW), `Purchased Electricity Adjustment` (a monthly factor), and the taxes | Leave these out, because the hour of use does not change them. |
+| Other charges | `Customer Charge`, `Standard Metering Charge`, `Capacity Charge` (billed per kW), `Purchased Electricity Adjustment` (a monthly factor), and `Franchise Cost` (a percentage of other charges) | Leave these out, because the hour of use does not change them. |
 
 On each per-kWh line, the kWh times the rate equals the dollar amount, so you can check each rate. ComEd changes the rates from time to time. Check the adders again when a bill shows new rates.
+
+Take the adders from your own bill, not from another household's bill. The hourly price is the same across the ComEd zone. The state tax is the same across Illinois, at 0.330 cents per kWh for the first 2,000 kWh of a month. The municipal tax and the franchise cost depend on the town, and the delivery rates depend on the rate class, such as single-family or multi-family. A bill from another utility has its own lines and rates.
+
+The service reads `config.toml` when the container starts. After you change the file, run `docker compose restart` so the next sync uses the new values.
 
 ### 6. Send the first plan and start the service
 
