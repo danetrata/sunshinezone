@@ -41,6 +41,8 @@ The bootstrap script asks for the primary key and saves the key in `.env` as `PJ
 
 ComEd bills Hourly Pricing customers on real-time prices, and both sources give day-ahead prices. Day-ahead prices are the forecast that the market publishes the day before. The hourly price is the supply portion of the bill only. Capacity, delivery, and the other charges on the bill are not in the hourly price.
 
+The plan shows the best hours to buy and to sell, not the exact amount on the bill. The billed supply price runs a few percent above the PJM price for the ComEd zone. The gap applies to the kWh you buy and to the kWh you export. ComEd's own hourly prices come closer to the bill. The gap stays close to a fixed percentage, so every hour moves by about the same share. The order of the hours from cheapest to most expensive stays the same.
+
 ## Set up
 
 You need a host that runs Docker and a domain that points at a web server with a certificate from a public certificate authority (CA). Setup has six steps. The scripts and the `setup` command do steps 2, 4, and 6. Steps 1, 3, and 5 need the Tesla app portal, your web server, and your bill.
