@@ -15,9 +15,9 @@ Each hour gets a buy price and a sell price:
 
 Tesla rounds a negative price up to zero, and the service does the same before the send.
 
-## What the service never changes
+## What the service changes on the Powerwall
 
-The service calls only the rate plan endpoint. Grid charging, the operation mode, the backup reserve, and storm mode stay as you set them in the Tesla app. A Powerwall with grid charging turned off still charges from solar only.
+The service sends the rate plan. With `reserve.enabled = true`, the service also sets the backup reserve, as described under "Set the backup reserve from the weather". Grid charging, the operation mode, and storm mode stay as you set them in the Tesla app. A Powerwall with grid charging turned off still charges from solar only.
 
 ## Price sources
 
@@ -159,6 +159,36 @@ docker compose logs -f
 
 The `plan` command prints the next 24 hours without a send. The `push` command sends the plan, and `tariff` reads the plan back from Tesla. When `data/backups/` is empty, `push` first saves the plan that Tesla holds. Then `docker compose up -d` starts the hourly sync.
 
+## Set the backup reserve from the weather
+
+The service can set the backup reserve from the Open-Meteo forecast for today and the next seven days. Open-Meteo needs no key. The service sends Open-Meteo the latitude and longitude rounded to two decimals, about 1 km.
+
+The service sorts each day into one of three outlooks:
+
+- **Clear:** the mean cloud cover over the daylight hours is under 30%.
+- **Partly cloudy:** the mean daylight cloud cover is 30% to 70%.
+- **Overcast or wet:** the mean daylight cloud cover is 70% or more. Rain of 1 mm or more, or snow of 0.5 cm or more, also makes a day wet. A day with no daylight cloud values also counts as overcast or wet.
+
+The service holds the overcast reserve, 90% by default, when one of these conditions is true:
+
+- Today is overcast or wet.
+- A run of two or more overcast or wet days starts tomorrow or the day after.
+- Four or more of the next seven days are overcast or wet.
+
+In all other cases the reserve follows today's outlook, with 20% for a clear day and 35% for a partly cloudy day.
+
+The seven-day lookahead keeps charge in the battery before a cloudy run starts, because the panels cannot refill the battery during the run. With grid charging turned off, a higher reserve stops the discharge but adds no charge.
+
+The service raises the reserve at any hourly sync. The service lowers the reserve once a day at most, from `reserve.lower_from_hour` on, so the reserve does not move with each forecast update. Before the first change, the service saves the site settings that Tesla holds into `data/reserve-backups/`. While `reserve.enabled` is true, the service replaces a reserve you set in the Tesla app at the next sync.
+
+Check the choice without a send:
+
+```bash
+docker compose run --rm sunshinezone reserve
+```
+
+To turn the reserve on, set `reserve.enabled`, `reserve.latitude`, and `reserve.longitude` in `config.toml`, then restart the container.
+
 ## Go back to a saved rate plan
 
 ```bash
@@ -203,6 +233,15 @@ The bootstrap script writes `config.toml` and `.env` from the two example files.
 | `tesla.energy_site_id` | The site that receives the plan | Needed only when the account has more than one energy site |
 | `schedule.run_minute` | The minute past each hour when the sync runs | Default `2` |
 | `schedule.retry_minutes` | The wait after a failure and while tomorrow's prices are due | Default `15` |
+| `reserve.enabled` | Whether the service sets the backup reserve from the weather | `true` or `false` (default) |
+| `reserve.latitude`, `reserve.longitude` | The site location for the forecast | Numbers in degrees. Needed when `enabled` is true. |
+| `reserve.clear_percent`, `reserve.partly_percent`, `reserve.dark_percent` | The reserve for each outlook | Defaults `20`, `35`, and `90`. Each value is at least the one before. |
+| `reserve.clear_below_cloud_pct`, `reserve.dark_from_cloud_pct` | The daylight cloud cover limits of the outlooks | Defaults `30` and `70` |
+| `reserve.rain_mm`, `reserve.snow_cm` | The rain and snow that make a day wet | Defaults `1.0` and `0.5` |
+| `reserve.horizon_days` | The days after today that the lookahead reads | `7` (default) to `15` |
+| `reserve.streak_days`, `reserve.lead_days` | A run of this many overcast or wet days, starting within `lead_days`, raises the reserve | Defaults `2` and `2` |
+| `reserve.week_dark_days` | The count of overcast or wet days in the horizon that raises the reserve | Default `4` |
+| `reserve.lower_from_hour` | The local hour from which the service can lower the reserve | Default `6` |
 
 The environment holds the secrets: `TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, and `PJM_API_KEY`. Each secret can also come from a file named in `<NAME>_FILE`, which suits Docker secrets.
 
@@ -223,6 +262,7 @@ The environment holds the secrets: `TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, and
 | `check-domain [--key FILE]` | Checks that `tesla.domain` serves a P-256 public key, and that the key matches `FILE` when given |
 | `backup` | Saves the rate plan that Tesla holds into `data/backups/` |
 | `restore [FILE]` | Sends a saved rate plan back to Tesla, or lists the saved plans when `FILE` is left out |
+| `reserve [--push]` | Prints the outlook for each day and the reserve the service chooses. `--push` sends the reserve to Tesla. |
 
 ## Files the service keeps
 
@@ -231,6 +271,7 @@ The service writes these files to the data folder:
 - **`tokens.json`:** the Tesla access and refresh tokens, with mode 0600. Tesla refresh tokens are single use, so the service saves each new token before the service uses the new token.
 - **`state.json`:** the cached day-ahead prices for the last three days, a digest of the last plan sent, and the registered domain.
 - **`backups/`:** the rate plans saved by `setup`, `backup`, and the first `push`, one JSON file each.
+- **`reserve-backups/`:** the site settings that Tesla held before the first reserve change.
 
 Delete `tokens.json` and run `login` again to switch Tesla accounts.
 
@@ -241,7 +282,7 @@ pipenv install --dev
 pipenv run pytest
 ```
 
-The tests in `tests/` use saved samples of the ComEd day-ahead feed.
+The tests in `tests/` use saved samples of the ComEd day-ahead feed and of an Open-Meteo forecast.
 
 ## Add a price source
 

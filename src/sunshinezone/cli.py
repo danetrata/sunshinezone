@@ -23,6 +23,7 @@ from .service import (
     make_client,
     make_source,
     only_site_id,
+    reserve_once,
     restore_backup,
     save_backup,
     State,
@@ -125,6 +126,8 @@ def cmd_run(cfg, args) -> int:
         cfg.sell_adder_cents,
         cfg.supply_adjustment_cents,
     )
+    if cfg.reserve.enabled:
+        log.info("weather reserve is on: %s", cfg.reserve.rules)
     while True:
         now = datetime.now(cfg.timezone)
         has_tomorrow, failed = False, False
@@ -134,9 +137,37 @@ def cmd_run(cfg, args) -> int:
         except Exception:
             failed = True
             log.exception("sync failed")
+        reserve_step(cfg, now)
         wake = next_wake(cfg, now, has_tomorrow, failed)
         log.info("next sync at %s", wake.isoformat(timespec="minutes"))
         time.sleep(max(1.0, (wake - datetime.now(cfg.timezone)).total_seconds()))
+
+
+def print_reserve(result) -> None:
+    print("  day          daylight cloud   rain mm   snow cm   sun MJ/m2   outlook")
+    for day, kind in result.decision.days:
+        cloud = f"{day.cloud_pct:5.0f}%" if day.cloud_pct is not None else "     -"
+        sun = f"{day.radiation_mj:9.2f}" if day.radiation_mj is not None else "        -"
+        print(f"  {day.day:%a %d %b}   {cloud:>14}   {day.rain_mm:7.1f}   {day.snow_cm:7.1f}   {sun}   {kind}")
+    print(f"reserve: {result.decision.percent}% because {result.decision.reason}")
+    if result.current is not None:
+        print(f"Tesla holds {result.current}%")
+    print(result.note)
+
+
+def cmd_reserve(cfg, args) -> int:
+    print_reserve(reserve_once(cfg, push=args.push))
+    return 0
+
+
+def reserve_step(cfg, now: datetime) -> None:
+    if not cfg.reserve.enabled:
+        return
+    try:
+        result = reserve_once(cfg, push=True, now=now)
+        log.info("reserve: %s%% because %s; %s", result.decision.percent, result.decision.reason, result.note)
+    except Exception:
+        log.exception("reserve check failed, so the reserve stays as it is")
 
 
 def cmd_login(cfg, args) -> int:
@@ -304,6 +335,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("push", help="build the rate plan and send it to Tesla once")
     p.add_argument("--force", action="store_true", help="send even when the plan matches the last push")
     p.set_defaults(func=cmd_push)
+
+    p = sub.add_parser("reserve", help="choose the backup reserve from the weather forecast")
+    p.add_argument("--push", action="store_true", help="send the reserve to Tesla; without it nothing is sent")
+    p.set_defaults(func=cmd_reserve)
 
     sub.add_parser("run", help="sync every hour until stopped").set_defaults(func=cmd_run)
     sub.add_parser("login", help="sign in to Tesla once and save the tokens").set_defaults(func=cmd_login)

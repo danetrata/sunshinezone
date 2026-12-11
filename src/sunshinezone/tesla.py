@@ -136,6 +136,12 @@ class FleetClient:
             {"tou_settings": {"tariff_content_v2": tariff}},
         )
 
+    def site_info(self, site_id: int) -> dict[str, Any]:
+        return (self._call("GET", f"/api/1/energy_sites/{site_id}/site_info") or {}).get("response", {})
+
+    def set_backup_reserve(self, site_id: int, percent: int) -> Any:
+        return self._call("POST", f"/api/1/energy_sites/{site_id}/backup", {"backup_reserve_percent": percent})
+
     def register_partner(self, domain: str) -> Any:
         """Register the app's domain with the Fleet API region, once per region."""
         token = http.request_json(

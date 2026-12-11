@@ -11,7 +11,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from . import tariff
+from . import reserve as reserve_mod
+from . import tariff, weather
 from .config import Config, secret
 from .http import HttpError
 from .prices import IncompletePrices, PriceSource, normalize_day
@@ -23,6 +24,8 @@ log = logging.getLogger(__name__)
 CACHE_DAYS = 3
 BACKUP_DIR = "backups"
 FIRST_PUSH_LABEL = "tariff-before-first-push"
+# Kept apart from the rate plan backups, because the restore command reads every file there as a rate plan.
+RESERVE_BACKUP_DIR = "reserve-backups"
 
 
 def make_source(cfg: Config, name: str | None = None) -> PriceSource:
@@ -193,3 +196,66 @@ def restore_backup(cfg: Config, client: FleetClient, site_id: int, path: Path) -
     state.data["restored_from"] = path.name
     state.save()
     return plan
+
+
+@dataclass
+class ReserveResult:
+    decision: reserve_mod.Decision
+    current: int | None
+    sent: bool
+    note: str
+
+
+def fetch_outlook(cfg: Config) -> list[weather.DayOutlook]:
+    rc = cfg.reserve
+    if rc.latitude is None or rc.longitude is None:
+        raise ValueError("set reserve.latitude and reserve.longitude")
+    return weather.fetch(rc.latitude, rc.longitude, cfg.timezone, rc.rules.horizon_days + 1)
+
+
+def reserve_once(
+    cfg: Config,
+    *,
+    push: bool,
+    now: datetime | None = None,
+    outlook: list[weather.DayOutlook] | None = None,
+    client: FleetClient | None = None,
+) -> ReserveResult:
+    now = (now or datetime.now(cfg.timezone)).astimezone(cfg.timezone)
+    outlook = outlook if outlook is not None else fetch_outlook(cfg)
+    decision = reserve_mod.choose(outlook, now.date(), cfg.reserve.rules)
+    if not push:
+        return ReserveResult(decision, None, False, "dry run: nothing was sent to Tesla")
+
+    client = client or make_client(cfg)
+    site_id = cfg.energy_site_id or only_site_id(client)
+    info = client.site_info(site_id)
+    current = info.get("backup_reserve_percent")
+    if current is None:
+        raise RuntimeError("site_info has no backup_reserve_percent, so the reserve stays as it is")
+    current = int(round(float(current)))
+
+    state = State(cfg.data_dir / "state.json")
+    today = now.date().isoformat()
+    if decision.percent == current:
+        return ReserveResult(decision, current, False, "the reserve already matches")
+    lowering = decision.percent < current
+    if lowering and now.hour < cfg.reserve.lower_from_hour:
+        return ReserveResult(decision, current, False, f"lowering waits until {cfg.reserve.lower_from_hour:02d}:00")
+    if lowering and state.data.get("reserve_lowered_on") == today:
+        return ReserveResult(decision, current, False, "the reserve was lowered earlier today")
+
+    folder = cfg.data_dir / RESERVE_BACKUP_DIR
+    if not (folder.is_dir() and any(folder.glob("*.json"))):
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"site-info-before-first-change-{now:%Y%m%d-%H%M%S}.json"
+        path.write_text(json.dumps(info, indent=2))
+        log.info("saved the site settings Tesla held before the first reserve change to %s", path)
+
+    client.set_backup_reserve(site_id, decision.percent)
+    state.data["reserve"] = {"percent": decision.percent, "set_at": now.isoformat(), "reason": decision.reason}
+    if lowering:
+        state.data["reserve_lowered_on"] = today
+    state.save()
+    log.info("set the backup reserve from %s%% to %s%% because %s", current, decision.percent, decision.reason)
+    return ReserveResult(decision, current, True, f"changed from {current}% to {decision.percent}%")

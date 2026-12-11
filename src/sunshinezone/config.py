@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import os
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from .reserve import ReserveRules
 from .tariff import SELL_MODES
 
 DEFAULT_CONFIG = "/config/config.toml"
@@ -22,6 +23,37 @@ def secret(name: str) -> str:
     if file_path:
         return Path(file_path).read_text().strip()
     return os.environ.get(name, "").strip()
+
+
+@dataclass
+class ReserveConfig:
+    enabled: bool = False
+    latitude: float | None = None
+    longitude: float | None = None
+    # The service raises the reserve at any sync but lowers the reserve only from this local hour on, once a day.
+    lower_from_hour: int = 6
+    rules: ReserveRules = field(default_factory=ReserveRules)
+
+
+def load_reserve(raw: dict) -> ReserveConfig:
+    names = {f.name for f in fields(ReserveRules)}
+    unknown = set(raw) - names - {"enabled", "latitude", "longitude", "lower_from_hour"}
+    if unknown:
+        raise ValueError(f"unknown keys under [reserve]: {sorted(unknown)}")
+    rules = ReserveRules(**{k: type(getattr(ReserveRules, k))(v) for k, v in raw.items() if k in names})
+    rules.check()
+    cfg = ReserveConfig(
+        enabled=bool(raw.get("enabled", False)),
+        latitude=float(raw["latitude"]) if "latitude" in raw else None,
+        longitude=float(raw["longitude"]) if "longitude" in raw else None,
+        lower_from_hour=int(raw.get("lower_from_hour", 6)),
+        rules=rules,
+    )
+    if cfg.enabled and (cfg.latitude is None or cfg.longitude is None):
+        raise ValueError("set reserve.latitude and reserve.longitude, or set reserve.enabled = false")
+    if not 0 <= cfg.lower_from_hour <= 23:
+        raise ValueError("reserve.lower_from_hour must be 0 to 23")
+    return cfg
 
 
 @dataclass
@@ -40,6 +72,7 @@ class Config:
     retry_minutes: int
     sell_adder_cents: float = 0.0
     supply_adjustment_cents: float = 0.0
+    reserve: ReserveConfig = field(default_factory=ReserveConfig)
 
 
 def load(path: str | None = None) -> Config:
@@ -72,4 +105,5 @@ def load(path: str | None = None) -> Config:
         energy_site_id=int(site) if site else None,
         run_minute=int(schedule.get("run_minute", 2)),
         retry_minutes=int(schedule.get("retry_minutes", 15)),
+        reserve=load_reserve(raw.get("reserve", {})),
     )
