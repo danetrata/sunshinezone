@@ -26,6 +26,9 @@ BACKUP_DIR = "backups"
 FIRST_PUSH_LABEL = "tariff-before-first-push"
 # Kept apart from the rate plan backups, because the restore command reads every file there as a rate plan.
 RESERVE_BACKUP_DIR = "reserve-backups"
+# Only this folder is shared with the public page, so the tokens beside it stay private.
+PUBLIC_DIR = "public"
+BATTERY_FILE = "battery.json"
 
 
 def make_source(cfg: Config, name: str | None = None) -> PriceSource:
@@ -259,3 +262,33 @@ def reserve_once(
     state.save()
     log.info("set the backup reserve from %s%% to %s%% because %s", current, decision.percent, decision.reason)
     return ReserveResult(decision, current, True, f"changed from {current}% to {decision.percent}%")
+
+
+def battery_status(cfg: Config, client: FleetClient | None = None) -> dict[str, Any]:
+    client = client or make_client(cfg)
+    site_id = cfg.energy_site_id or only_site_id(client)
+    live = client.live_status(site_id)
+    charge = live.get("percentage_charged")
+    if charge is None:
+        raise RuntimeError("live_status has no percentage_charged")
+    reserve = client.site_info(site_id).get("backup_reserve_percent")
+    power = live.get("battery_power")
+    return {
+        "percent": round(float(charge), 1),
+        "reserve": int(round(float(reserve))) if reserve is not None else None,
+        # Tesla reports discharge as positive power and charge as negative power.
+        "battery_w": int(power) if power is not None else None,
+        "updated": live.get("timestamp"),
+    }
+
+
+def publish_battery(cfg: Config, status: dict[str, Any]) -> Path:
+    folder = cfg.data_dir / PUBLIC_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    os.chmod(folder, 0o755)
+    path = folder / BATTERY_FILE
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(status))
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+    return path

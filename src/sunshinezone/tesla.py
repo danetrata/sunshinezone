@@ -139,6 +139,9 @@ class FleetClient:
     def site_info(self, site_id: int) -> dict[str, Any]:
         return (self._call("GET", f"/api/1/energy_sites/{site_id}/site_info") or {}).get("response", {})
 
+    def live_status(self, site_id: int) -> dict[str, Any]:
+        return (self._call("GET", f"/api/1/energy_sites/{site_id}/live_status") or {}).get("response", {})
+
     def set_backup_reserve(self, site_id: int, percent: int) -> Any:
         return self._call("POST", f"/api/1/energy_sites/{site_id}/backup", {"backup_reserve_percent": percent})
 

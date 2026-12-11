@@ -73,6 +73,7 @@ class Config:
     sell_adder_cents: float = 0.0
     supply_adjustment_cents: float = 0.0
     reserve: ReserveConfig = field(default_factory=ReserveConfig)
+    publish_battery: bool = False
 
 
 def load(path: str | None = None) -> Config:
@@ -106,4 +107,5 @@ def load(path: str | None = None) -> Config:
         run_minute=int(schedule.get("run_minute", 2)),
         retry_minutes=int(schedule.get("retry_minutes", 15)),
         reserve=load_reserve(raw.get("reserve", {})),
+        publish_battery=bool(raw.get("status", {}).get("publish_battery", False)),
     )

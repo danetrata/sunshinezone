@@ -18,6 +18,8 @@ from .config import secret
 from .http import HttpError
 from .prices import IncompletePrices, normalize_day
 from .service import (
+    battery_status,
+    publish_battery,
     day_prices,
     list_backups,
     make_client,
@@ -138,6 +140,7 @@ def cmd_run(cfg, args) -> int:
             failed = True
             log.exception("sync failed")
         reserve_step(cfg, now)
+        battery_step(cfg)
         wake = next_wake(cfg, now, has_tomorrow, failed)
         log.info("next sync at %s", wake.isoformat(timespec="minutes"))
         time.sleep(max(1.0, (wake - datetime.now(cfg.timezone)).total_seconds()))
@@ -169,6 +172,25 @@ def reserve_step(cfg, now: datetime) -> None:
         log.info("reserve: %s%% because %s; %s", result.decision.percent, result.decision.reason, result.note)
     except Exception:
         log.exception("reserve check failed, so the reserve stays as it is")
+
+
+def battery_step(cfg) -> None:
+    if not cfg.publish_battery:
+        return
+    try:
+        status = battery_status(cfg)
+        publish_battery(cfg, status)
+        log.info("battery: %s%% charged, reserve %s%%", status["percent"], status["reserve"])
+    except Exception:
+        log.exception("battery reading failed, so the page keeps the last reading")
+
+
+def cmd_battery(cfg, args) -> int:
+    status = battery_status(cfg)
+    print(json.dumps(status, indent=2))
+    if args.publish:
+        print("written to", publish_battery(cfg, status))
+    return 0
 
 
 def cmd_login(cfg, args) -> int:
@@ -340,6 +362,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("reserve", help="choose the backup reserve from the weather forecast")
     p.add_argument("--push", action="store_true", help="send the reserve to Tesla; without it nothing is sent")
     p.set_defaults(func=cmd_reserve)
+
+    p = sub.add_parser("battery", help="print the Powerwall charge and reserve")
+    p.add_argument("--publish", action="store_true", help="also write data/public/battery.json for the web page")
+    p.set_defaults(func=cmd_battery)
 
     sub.add_parser("run", help="sync every hour until stopped").set_defaults(func=cmd_run)
     sub.add_parser("login", help="sign in to Tesla once and save the tokens").set_defaults(func=cmd_login)
