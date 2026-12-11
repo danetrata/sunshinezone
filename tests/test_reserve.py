@@ -8,7 +8,7 @@ import pytest
 from sunshinezone.config import Config, ReserveConfig, load_reserve
 from sunshinezone.reserve import CLEAR, DARK, PARTLY, ReserveRules, choose, classify
 from sunshinezone.service import RESERVE_BACKUP_DIR, reserve_once
-from sunshinezone.weather import DayOutlook, parse
+from sunshinezone.weather import DayOutlook, clear_sky_ghi, parse
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CHICAGO = ZoneInfo("America/Chicago")
@@ -19,7 +19,8 @@ RULES = ReserveRules()
 def week(*kinds):
     """Build one DayOutlook per kind, from TODAY on."""
     cloud = {CLEAR: 10.0, PARTLY: 50.0, DARK: 95.0}
-    return [DayOutlook(TODAY + timedelta(days=i), cloud[k], 0.0, 0.0, 5.0) for i, k in enumerate(kinds)]
+    sun = {CLEAR: 100.0, PARTLY: 70.0, DARK: 30.0}
+    return [DayOutlook(TODAY + timedelta(days=i), cloud[k], 0.0, 0.0, 5.0, sun[k]) for i, k in enumerate(kinds)]
 
 
 def make_config(tmp_path, **reserve_values):
@@ -61,27 +62,70 @@ def test_parse_reads_eight_days_of_the_saved_forecast():
     assert all(d.cloud_pct is not None and 0 <= d.cloud_pct <= 100 for d in days)
 
 
-def test_parse_averages_cloud_cover_over_daylight_only():
-    data = {
+def test_clear_sky_model_puts_cloudless_days_near_one_hundred_percent():
+    days = {d.day: d for d in parse(json.loads((FIXTURES / "openmeteo_chicago_2026-12-10.json").read_text()))}
+    # The saved forecast has 1% daylight cloud on 15 Dec and full cover with rain on 14 Dec.
+    assert 90 <= days[date(2026, 12, 15)].sun_pct <= 110
+    assert days[date(2026, 12, 14)].sun_pct < 50
+
+
+def test_clear_sky_is_zero_at_night_and_peaks_near_noon():
+    utc = ZoneInfo("UTC")
+    assert clear_sky_ghi(41.88, -87.63, datetime(2026, 12, 10, 6, tzinfo=utc)) == 0.0
+    noon = clear_sky_ghi(41.88, -87.63, datetime(2026, 12, 10, 18, tzinfo=utc))
+    assert 300 < noon < 450
+
+
+def one_day(cloud, is_day, precipitation, radiation):
+    return {
+        "latitude": 41.88,
+        "longitude": -87.63,
+        "utc_offset_seconds": -21600,
         "hourly": {
-            "time": ["2026-12-10T00:00", "2026-12-10T12:00", "2026-12-10T13:00"],
-            "cloud_cover": [100, 20, 40],
-            "is_day": [0, 1, 1],
+            "time": [f"2026-12-10T{h:02d}:00" for h in range(24)],
+            "cloud_cover": cloud,
+            "is_day": is_day,
+            "shortwave_radiation": radiation,
+            "precipitation": precipitation,
         },
-        "daily": {"time": ["2026-12-10"], "precipitation_sum": [None], "snowfall_sum": [0.0], "shortwave_radiation_sum": [6.0]},
+        "daily": {"time": ["2026-12-10"], "snowfall_sum": [0.0], "shortwave_radiation_sum": [6.0]},
     }
-    (day,) = parse(data)
-    assert day.cloud_pct == 30.0 and day.rain_mm == 0.0
+
+
+def test_parse_counts_cloud_and_rain_over_daylight_only():
+    is_day = [1 if 7 <= h <= 16 else 0 for h in range(24)]
+    cloud = [100 if not d else 20 for d in is_day]
+    rain = [3.0 if not d else 0.0 for d in is_day]
+    (day,) = parse(one_day(cloud, is_day, rain, [0.0] * 24))
+    assert day.cloud_pct == 20.0 and day.rain_mm == 0.0
+
+
+def test_parse_leaves_the_sun_percent_out_when_radiation_is_missing():
+    is_day = [1 if 7 <= h <= 16 else 0 for h in range(24)]
+    radiation = [None if h == 12 else 100.0 for h in range(24)]
+    (day,) = parse(one_day([50] * 24, is_day, [0.0] * 24, radiation))
+    assert day.sun_pct is None and classify(day, RULES) == DARK
 
 
 # Day classes
 
 @pytest.mark.parametrize(
-    "cloud, rain, snow, kind",
-    [(29.9, 0, 0, CLEAR), (30, 0, 0, PARTLY), (69.9, 0, 0, PARTLY), (70, 0, 0, DARK), (10, 1.0, 0, DARK), (10, 0, 0.5, DARK), (None, 0, 0, DARK)],
+    "cloud, rain, snow, sun, kind",
+    [
+        (29.9, 0, 0, 95, CLEAR),
+        (30, 0, 0, 80, PARTLY),
+        (69.9, 0, 0, 40, PARTLY),
+        (70, 0, 0, 49.9, DARK),
+        (100, 0, 0, 50, PARTLY),
+        (10, 1.0, 0, 40, DARK),
+        (10, 1.0, 0, 80, CLEAR),
+        (10, 0, 0.5, 95, DARK),
+        (None, 0, 0, 95, DARK),
+        (10, 0, 0, None, DARK),
+    ],
 )
-def test_classify_bands(cloud, rain, snow, kind):
-    assert classify(DayOutlook(TODAY, cloud, rain, snow, 5.0), RULES) == kind
+def test_classify_bands(cloud, rain, snow, sun, kind):
+    assert classify(DayOutlook(TODAY, cloud, rain, snow, 5.0, sun), RULES) == kind
 
 
 # Reserve choice
@@ -117,9 +161,13 @@ def test_one_dark_day_tomorrow_is_not_a_streak():
     assert choose(week(CLEAR, DARK, CLEAR, CLEAR, CLEAR, CLEAR, CLEAR, CLEAR), TODAY, RULES).percent == 20
 
 
-def test_mostly_dark_week_without_a_near_run_holds_eighty():
-    decision = choose(week(CLEAR, CLEAR, CLEAR, DARK, CLEAR, DARK, DARK, DARK), TODAY, RULES)
-    assert decision.percent == 80 and "4 of the next 7" in decision.reason
+def test_four_scattered_dark_days_hold_one_hundred():
+    decision = choose(week(CLEAR, DARK, CLEAR, DARK, CLEAR, DARK, CLEAR, DARK), TODAY, RULES)
+    assert decision.percent == 100 and "4 of the next 7" in decision.reason
+
+
+def test_three_scattered_dark_days_follow_today():
+    assert choose(week(CLEAR, DARK, CLEAR, DARK, CLEAR, DARK, CLEAR, CLEAR), TODAY, RULES).percent == 20
 
 
 def test_overcast_today_with_clear_tomorrow_is_not_a_run():

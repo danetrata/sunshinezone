@@ -144,11 +144,12 @@ def cmd_run(cfg, args) -> int:
 
 
 def print_reserve(result) -> None:
-    print("  day          daylight cloud   rain mm   snow cm   sun MJ/m2   outlook")
+    print("  day          daylight cloud   daylight rain mm   snow cm   sun MJ/m2   sun % of clear   outlook")
     for day, kind in result.decision.days:
         cloud = f"{day.cloud_pct:5.0f}%" if day.cloud_pct is not None else "     -"
         sun = f"{day.radiation_mj:9.2f}" if day.radiation_mj is not None else "        -"
-        print(f"  {day.day:%a %d %b}   {cloud:>14}   {day.rain_mm:7.1f}   {day.snow_cm:7.1f}   {sun}   {kind}")
+        ratio = f"{day.sun_pct:13.0f}%" if day.sun_pct is not None else "             -"
+        print(f"  {day.day:%a %d %b}   {cloud:>14}   {day.rain_mm:16.1f}   {day.snow_cm:7.1f}   {sun}   {ratio}   {kind}")
     print(f"reserve: {result.decision.percent}% because {result.decision.reason}")
     if result.current is not None:
         print(f"Tesla holds {result.current}%")

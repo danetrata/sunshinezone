@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -16,11 +17,13 @@ FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 @dataclass(frozen=True)
 class DayOutlook:
     day: date
-    # Mean cloud cover over the daylight hours, in percent. None when the forecast has no daylight values.
+    # Daylight values only, so night cloud and night rain never count against solar.
     cloud_pct: float | None
     rain_mm: float
     snow_cm: float
     radiation_mj: float | None
+    # Forecast solar as a percent of the clear-sky solar for the same hours.
+    sun_pct: float | None = None
 
 
 def fetch(latitude: float, longitude: float, tz: ZoneInfo, days: int) -> list[DayOutlook]:
@@ -32,32 +35,78 @@ def fetch(latitude: float, longitude: float, tz: ZoneInfo, days: int) -> list[Da
             "longitude": f"{longitude:.2f}",
             "timezone": tz.key,
             "forecast_days": days,
-            "hourly": "cloud_cover,is_day",
-            "daily": "precipitation_sum,snowfall_sum,shortwave_radiation_sum",
+            "hourly": "cloud_cover,is_day,shortwave_radiation,precipitation",
+            "daily": "snowfall_sum,shortwave_radiation_sum",
         },
     )
     return parse(data)
 
 
+def clear_sky_ghi(latitude: float, longitude: float, when: datetime) -> float:
+    """Clear-sky global horizontal irradiance in W/m2, from the Haurwitz model and the NOAA sun position."""
+    when = when.astimezone(timezone.utc)
+    hour = when.hour + when.minute / 60
+    g = 2 * math.pi / 365 * (when.timetuple().tm_yday - 1 + (hour - 12) / 24)
+    decl = (
+        0.006918
+        - 0.399912 * math.cos(g)
+        + 0.070257 * math.sin(g)
+        - 0.006758 * math.cos(2 * g)
+        + 0.000907 * math.sin(2 * g)
+        - 0.002697 * math.cos(3 * g)
+        + 0.00148 * math.sin(3 * g)
+    )
+    eqt = 229.18 * (
+        0.000075 + 0.001868 * math.cos(g) - 0.032077 * math.sin(g) - 0.014615 * math.cos(2 * g) - 0.040849 * math.sin(2 * g)
+    )
+    hour_angle = math.radians((hour * 60 + eqt + 4 * longitude) / 4 - 180)
+    lat = math.radians(latitude)
+    cos_z = math.sin(lat) * math.sin(decl) + math.cos(lat) * math.cos(decl) * math.cos(hour_angle)
+    return 1098 * cos_z * math.exp(-0.057 / cos_z) if cos_z > 0 else 0.0
+
+
 def parse(data: dict[str, Any]) -> list[DayOutlook]:
     hourly = data["hourly"]
-    daylight: dict[str, list[float]] = defaultdict(list)
-    for stamp, cloud, is_day in zip(hourly["time"], hourly["cloud_cover"], hourly["is_day"]):
-        if is_day and cloud is not None:
-            daylight[stamp[:10]].append(float(cloud))
+    offset = timedelta(seconds=data.get("utc_offset_seconds", 0))
+    lat, lon = data["latitude"], data["longitude"]
+    clouds: dict[str, list[float]] = defaultdict(list)
+    rain: dict[str, float] = defaultdict(float)
+    sun: dict[str, float] = defaultdict(float)
+    clear: dict[str, float] = defaultdict(float)
+    sun_missing: set[str] = set()
+    rows = zip(hourly["time"], hourly["cloud_cover"], hourly["is_day"], hourly["shortwave_radiation"], hourly["precipitation"])
+    for stamp, cloud, is_day, radiation, precipitation in rows:
+        day = stamp[:10]
+        # Open-Meteo radiation is the mean of the hour before the stamp, so the sun position is taken mid-hour.
+        mid = datetime.fromisoformat(stamp).replace(tzinfo=timezone(offset)) - timedelta(minutes=30)
+        clear_value = clear_sky_ghi(lat, lon, mid)
+        if clear_value > 0:
+            clear[day] += clear_value
+            if radiation is None:
+                sun_missing.add(day)
+            else:
+                sun[day] += float(radiation)
+        if is_day:
+            if cloud is not None:
+                clouds[day].append(float(cloud))
+            rain[day] += float(precipitation or 0.0)
 
     daily = data["daily"]
     out = []
     for i, day in enumerate(daily["time"]):
-        clouds = daylight.get(day)
+        day_clouds = clouds.get(day)
         radiation = daily["shortwave_radiation_sum"][i]
+        sun_pct = None
+        if clear.get(day) and day not in sun_missing:
+            sun_pct = 100 * sun[day] / clear[day]
         out.append(
             DayOutlook(
                 day=date.fromisoformat(day),
-                cloud_pct=sum(clouds) / len(clouds) if clouds else None,
-                rain_mm=float(daily["precipitation_sum"][i] or 0.0),
+                cloud_pct=sum(day_clouds) / len(day_clouds) if day_clouds else None,
+                rain_mm=rain.get(day, 0.0),
                 snow_cm=float(daily["snowfall_sum"][i] or 0.0),
                 radiation_mj=float(radiation) if radiation is not None else None,
+                sun_pct=sun_pct,
             )
         )
     return out

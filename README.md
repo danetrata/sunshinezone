@@ -163,18 +163,20 @@ The `plan` command prints the next 24 hours without a send. The `push` command s
 
 The service can set the backup reserve from the Open-Meteo forecast for today and the next seven days. Open-Meteo needs no key. The service sends Open-Meteo the latitude and longitude rounded to two decimals, about 1 km.
 
+The service reads cloud cover and rain over the daylight hours only, so night cloud and night rain do not count. For each day, the service also compares the forecast solar with the solar of a clear sky at the same hours. The sun percent is that comparison. A cloudless day reads about 100%.
+
 The service sorts each day into one of three outlooks:
 
-- **Clear:** the mean cloud cover over the daylight hours is under 30%.
-- **Partly cloudy:** the mean daylight cloud cover is 30% to 70%.
-- **Overcast or wet:** the mean daylight cloud cover is 70% or more. Rain of 1 mm or more, or snow of 0.5 cm or more, also makes a day wet. A day with no daylight cloud values also counts as overcast or wet.
+- **Overcast or wet:** the sun percent is under 50%, with 70% or more mean daylight cloud cover or 1 mm or more of daylight rain. Snow of 0.5 cm or more also makes a day overcast or wet, because snow covers the panels. A day with missing daylight values also counts as overcast or wet.
+- **Clear:** the mean daylight cloud cover is under 30%.
+- **Partly cloudy:** every other day. A day under thin high cloud that still gets half the clear-sky solar is partly cloudy.
 
-A run is two or more overcast or wet days in a row. The service holds the run reserve, 100% by default, when a run starts today, tomorrow, or the day after. At 100%, the Powerwall stops Self-Powered and Savings use and keeps the charge for an outage.
+A run is two or more overcast or wet days in a row. The service holds the run reserve, 100% by default, when one of these conditions is true:
 
-The service holds the overcast reserve, 80% by default, when one of these conditions is true:
+- A run starts today, tomorrow, or the day after.
+- Four or more of the next seven days are overcast or wet, in a row or not.
 
-- Today is overcast or wet, and no run starts within two days.
-- Four or more of the next seven days are overcast or wet.
+At 100%, the Powerwall stops Self-Powered and Savings use and keeps the charge for an outage. When neither condition is true and today is overcast or wet, the service holds the overcast reserve, 80% by default.
 
 In all other cases the reserve follows today's outlook, with 20% for a clear day and 35% for a partly cloudy day.
 
@@ -241,10 +243,11 @@ The bootstrap script writes `config.toml` and `.env` from the two example files.
 | `reserve.clear_percent`, `reserve.partly_percent`, `reserve.dark_percent` | The reserve for each outlook | Defaults `20`, `35`, and `80`. Each value is at least the one before. |
 | `reserve.streak_percent` | The reserve for a run of overcast or wet days | Default `100`. At least `dark_percent`. Each percent is 0 to 80, or 100. |
 | `reserve.clear_below_cloud_pct`, `reserve.dark_from_cloud_pct` | The daylight cloud cover limits of the outlooks | Defaults `30` and `70` |
-| `reserve.rain_mm`, `reserve.snow_cm` | The rain and snow that make a day wet | Defaults `1.0` and `0.5` |
+| `reserve.dark_below_sun_pct` | The sun percent under which a cloudy or rainy day is overcast or wet | Default `50` |
+| `reserve.rain_mm`, `reserve.snow_cm` | The daylight rain and the daily snow that make a day wet | Defaults `1.0` and `0.5` |
 | `reserve.horizon_days` | The days after today that the lookahead reads | `7` (default) to `15` |
 | `reserve.streak_days`, `reserve.lead_days` | A run of this many overcast or wet days, starting within `lead_days` of today, selects `streak_percent` | Defaults `2` and `2` |
-| `reserve.week_dark_days` | The count of overcast or wet days in the horizon that raises the reserve | Default `4` |
+| `reserve.week_dark_days` | The count of overcast or wet days in the horizon that selects `streak_percent` | Default `4` |
 | `reserve.lower_from_hour` | The local hour from which the service can lower the reserve | Default `6` |
 
 The environment holds the secrets: `TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, and `PJM_API_KEY`. Each secret can also come from a file named in `<NAME>_FILE`, which suits Docker secrets.

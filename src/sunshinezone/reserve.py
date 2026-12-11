@@ -23,6 +23,7 @@ class ReserveRules:
     streak_percent: int = 100
     clear_below_cloud_pct: float = 30.0
     dark_from_cloud_pct: float = 70.0
+    dark_below_sun_pct: float = 50.0
     rain_mm: float = 1.0
     snow_cm: float = 0.5
     horizon_days: int = MIN_HORIZON_DAYS
@@ -46,10 +47,15 @@ class ReserveRules:
 
 
 def classify(day: DayOutlook, rules: ReserveRules) -> str:
-    # A day without daylight cloud values counts as dark, so a forecast gap raises the reserve.
-    if day.cloud_pct is None:
+    # A day without daylight values counts as dark, so a forecast gap raises the reserve.
+    if day.cloud_pct is None or day.sun_pct is None:
         return DARK
-    if day.cloud_pct >= rules.dark_from_cloud_pct or day.rain_mm >= rules.rain_mm or day.snow_cm >= rules.snow_cm:
+    # Snow on the panels blocks solar whatever the sky does.
+    if day.snow_cm >= rules.snow_cm:
+        return DARK
+    # High thin cloud can read as full cover while most of the sun gets through, so dark needs low solar too.
+    dense = day.cloud_pct >= rules.dark_from_cloud_pct or day.rain_mm >= rules.rain_mm
+    if dense and day.sun_pct < rules.dark_below_sun_pct:
         return DARK
     if day.cloud_pct < rules.clear_below_cloud_pct:
         return CLEAR
@@ -84,15 +90,14 @@ def choose(outlook: list[DayOutlook], today: date, rules: ReserveRules) -> Decis
         else:
             run_start, run_len = None, 0
 
-    if today_kind == DARK:
-        return Decision(rules.dark_percent, "today is overcast or wet", days)
-
     ahead = days[1:]
     dark_ahead = sum(1 for _, kind in ahead if kind == DARK)
     if dark_ahead >= rules.week_dark_days:
         return Decision(
-            rules.dark_percent,
+            rules.streak_percent,
             f"{dark_ahead} of the next {rules.horizon_days} days are overcast or wet",
             days,
         )
+    if today_kind == DARK:
+        return Decision(rules.dark_percent, "today is overcast or wet", days)
     return Decision(rules.percent(today_kind), f"today is {today_kind}", days)
