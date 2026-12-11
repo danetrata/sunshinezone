@@ -42,10 +42,11 @@ enabled = false
 # latitude = 41.88
 # longitude = -87.63
 
-# A cloudy run in the lookahead also selects dark_percent.
+# Tesla accepts 0 to 80, or 100. A cloudy run selects streak_percent.
 clear_percent = 20
 partly_percent = 35
-dark_percent = 90
+dark_percent = 80
+streak_percent = 100
 # Days after today that the lookahead reads, 7 to 15.
 horizon_days = 7
 # The service lowers the reserve once a day at most, from this local hour on.

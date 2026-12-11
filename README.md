@@ -169,13 +169,16 @@ The service sorts each day into one of three outlooks:
 - **Partly cloudy:** the mean daylight cloud cover is 30% to 70%.
 - **Overcast or wet:** the mean daylight cloud cover is 70% or more. Rain of 1 mm or more, or snow of 0.5 cm or more, also makes a day wet. A day with no daylight cloud values also counts as overcast or wet.
 
-The service holds the overcast reserve, 90% by default, when one of these conditions is true:
+A run is two or more overcast or wet days in a row. The service holds the run reserve, 100% by default, when a run starts today, tomorrow, or the day after. At 100%, the Powerwall stops Self-Powered and Savings use and keeps the charge for an outage.
 
-- Today is overcast or wet.
-- A run of two or more overcast or wet days starts tomorrow or the day after.
+The service holds the overcast reserve, 80% by default, when one of these conditions is true:
+
+- Today is overcast or wet, and no run starts within two days.
 - Four or more of the next seven days are overcast or wet.
 
 In all other cases the reserve follows today's outlook, with 20% for a clear day and 35% for a partly cloudy day.
+
+Tesla accepts a reserve from 0% to 80%, or exactly 100%. Tesla cuts any value between to 80%, so the service refuses a configured value between 80 and 100.
 
 The seven-day lookahead keeps charge in the battery before a cloudy run starts, because the panels cannot refill the battery during the run. With grid charging turned off, a higher reserve stops the discharge but adds no charge.
 
@@ -235,11 +238,12 @@ The bootstrap script writes `config.toml` and `.env` from the two example files.
 | `schedule.retry_minutes` | The wait after a failure and while tomorrow's prices are due | Default `15` |
 | `reserve.enabled` | Whether the service sets the backup reserve from the weather | `true` or `false` (default) |
 | `reserve.latitude`, `reserve.longitude` | The site location for the forecast | Numbers in degrees. Needed when `enabled` is true. |
-| `reserve.clear_percent`, `reserve.partly_percent`, `reserve.dark_percent` | The reserve for each outlook | Defaults `20`, `35`, and `90`. Each value is at least the one before. |
+| `reserve.clear_percent`, `reserve.partly_percent`, `reserve.dark_percent` | The reserve for each outlook | Defaults `20`, `35`, and `80`. Each value is at least the one before. |
+| `reserve.streak_percent` | The reserve for a run of overcast or wet days | Default `100`. At least `dark_percent`. Each percent is 0 to 80, or 100. |
 | `reserve.clear_below_cloud_pct`, `reserve.dark_from_cloud_pct` | The daylight cloud cover limits of the outlooks | Defaults `30` and `70` |
 | `reserve.rain_mm`, `reserve.snow_cm` | The rain and snow that make a day wet | Defaults `1.0` and `0.5` |
 | `reserve.horizon_days` | The days after today that the lookahead reads | `7` (default) to `15` |
-| `reserve.streak_days`, `reserve.lead_days` | A run of this many overcast or wet days, starting within `lead_days`, raises the reserve | Defaults `2` and `2` |
+| `reserve.streak_days`, `reserve.lead_days` | A run of this many overcast or wet days, starting within `lead_days` of today, selects `streak_percent` | Defaults `2` and `2` |
 | `reserve.week_dark_days` | The count of overcast or wet days in the horizon that raises the reserve | Default `4` |
 | `reserve.lower_from_hour` | The local hour from which the service can lower the reserve | Default `6` |
 
