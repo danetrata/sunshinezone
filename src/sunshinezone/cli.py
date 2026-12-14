@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 
 from pathlib import Path
 
+from . import conditions as conditions_mod
 from . import config as config_mod
 from . import domain as domain_mod
 from .config import secret
@@ -38,6 +39,8 @@ from .tesla import NotLoggedIn
 from .tariff import period_label
 
 log = logging.getLogger("sunshinezone")
+# The Weather Service forecast address for the location, looked up once per run.
+NWS_CACHE: dict = {}
 # Tomorrow's prices are expected from this local hour on, so the loop retries sooner.
 TOMORROW_EXPECTED_HOUR = 13
 
@@ -195,6 +198,28 @@ def publish_step(cfg, now: datetime, sync_result, reserve_result) -> None:
             write_public(cfg, "forecast.json", forecast_feed(reserve_result, now))
     except Exception:
         log.exception("writing the price or forecast file failed")
+    if cfg.conditions.station and cfg.reserve.latitude is not None and cfg.reserve.longitude is not None:
+        try:
+            feed = conditions_mod.build(
+                cfg.reserve.latitude, cfg.reserve.longitude, cfg.timezone,
+                cfg.conditions.station, cfg.conditions.nearby, now, NWS_CACHE,
+            )
+            write_public(cfg, "conditions.json", feed)
+            log.info("conditions: wrote %s", ", ".join(k for k in feed if k != "updated") or "nothing")
+        except Exception:
+            log.exception("writing the conditions file failed")
+
+
+def cmd_conditions(cfg, args) -> int:
+    if not cfg.conditions.station or cfg.reserve.latitude is None or cfg.reserve.longitude is None:
+        print("set conditions.station, reserve.latitude, and reserve.longitude in the config first", file=sys.stderr)
+        return 2
+    now = datetime.now(cfg.timezone)
+    feed = conditions_mod.build(
+        cfg.reserve.latitude, cfg.reserve.longitude, cfg.timezone, cfg.conditions.station, cfg.conditions.nearby, now, NWS_CACHE
+    )
+    print(json.dumps(feed, indent=2))
+    return 0
 
 
 def cmd_battery(cfg, args) -> int:
@@ -379,6 +404,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--publish", action="store_true", help="also write data/public/battery.json for the web page")
     p.set_defaults(func=cmd_battery)
 
+    sub.add_parser("conditions", help="print the conditions file the web page reads").set_defaults(func=cmd_conditions)
     sub.add_parser("run", help="sync every hour until stopped").set_defaults(func=cmd_run)
     sub.add_parser("login", help="sign in to Tesla once and save the tokens").set_defaults(func=cmd_login)
     sub.add_parser("register", help="register the app domain with the Fleet API region").set_defaults(func=cmd_register)

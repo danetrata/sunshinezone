@@ -57,3 +57,10 @@ panel_watts_per_wm2 = 0.0
 [status]
 # Write the battery, price and forecast files to data/public each hour for a web page to read.
 publish_battery = false
+
+[conditions]
+# The airport whose hourly reports give the current conditions for the web page. Leave unset to skip conditions.json.
+# station = "KMDW"
+
+# The airports for the nearby observations, each with the name the page shows.
+# nearby = [["KORD", "O'Hare"], ["KMKE", "Milwaukee"], ["KGYY", "Gary"]]

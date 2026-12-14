@@ -57,6 +57,27 @@ def load_reserve(raw: dict) -> ReserveConfig:
 
 
 @dataclass
+class ConditionsConfig:
+    # The airport whose reports give the current conditions, such as KORD.
+    station: str | None = None
+    # Airports for the nearby observations screen, each as a station and the name the page shows.
+    nearby: list[tuple[str, str]] = field(default_factory=list)
+
+
+def load_conditions(raw: dict) -> ConditionsConfig:
+    unknown = set(raw) - {"station", "nearby"}
+    if unknown:
+        raise ValueError(f"unknown keys under [conditions]: {sorted(unknown)}")
+    nearby = []
+    for item in raw.get("nearby", []):
+        if not (isinstance(item, list) and len(item) == 2 and all(isinstance(v, str) for v in item)):
+            raise ValueError('each conditions.nearby entry must be a pair such as ["KMDW", "Midway"]')
+        nearby.append((item[0].upper(), item[1]))
+    station = raw.get("station")
+    return ConditionsConfig(station=station.upper() if station else None, nearby=nearby)
+
+
+@dataclass
 class Config:
     timezone: ZoneInfo
     data_dir: Path
@@ -74,6 +95,7 @@ class Config:
     supply_adjustment_cents: float = 0.0
     reserve: ReserveConfig = field(default_factory=ReserveConfig)
     publish_battery: bool = False
+    conditions: ConditionsConfig = field(default_factory=ConditionsConfig)
 
 
 def load(path: str | None = None) -> Config:
@@ -108,4 +130,5 @@ def load(path: str | None = None) -> Config:
         retry_minutes=int(schedule.get("retry_minutes", 15)),
         reserve=load_reserve(raw.get("reserve", {})),
         publish_battery=bool(raw.get("status", {}).get("publish_battery", False)),
+        conditions=load_conditions(raw.get("conditions", {})),
     )

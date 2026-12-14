@@ -261,6 +261,8 @@ The bootstrap script writes `config.toml` and `.env` from the two example files.
 | `reserve.panel_low_pct` | The percent of the expected output under which the panels count today as overcast or wet | Default `25`. The value is above 0 and below 100. |
 | `status.publish_battery` | Whether each hourly sync writes the battery, price and forecast files to `data/public` for a web page | `true` or `false` (default) |
 | `reserve.lower_from_hour` | The local hour from which the service can lower the reserve | Default `6` |
+| `conditions.station` | The airport whose reports give the current conditions on the web page, which turns on `conditions.json` | An ICAO code such as `"KMDW"`. Unset by default. |
+| `conditions.nearby` | The airports for the nearby observations, each with the name the page shows | Pairs such as `[["KMKE", "Milwaukee"]]`. Empty by default. |
 
 The environment holds the secrets: `TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, and `PJM_API_KEY`. Each secret can also come from a file named in `<NAME>_FILE`, which suits Docker secrets.
 
@@ -282,6 +284,7 @@ The environment holds the secrets: `TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, and
 | `backup` | Saves the rate plan that Tesla holds into `data/backups/` |
 | `restore [FILE]` | Sends a saved rate plan back to Tesla, or lists the saved plans when `FILE` is left out |
 | `battery [--publish]` | Prints the Powerwall charge and reserve. `--publish` also writes `data/public/battery.json`. |
+| `conditions` | Prints the conditions file that the hourly sync writes for the web page |
 | `reserve [--push]` | Prints the outlook for each day and the reserve the service chooses. `--push` sends the reserve to Tesla. |
 
 ## Files the service keeps
@@ -295,6 +298,7 @@ The service writes these files to the data folder:
   - `battery.json` holds the charge, the reserve, the battery power, the grid power, and the reading time.
   - `prices.json` holds the buy and sell price in cents per kWh for each hour from now until the published prices end.
   - `forecast.json` holds each day's kind, daylight cloud, solar percent, rain, snow, and high and low in °F, with the reserve and its reason.
+  - `conditions.json` holds the latest airport report, the nearby airport reports, the next four National Weather Service forecast periods, and the sunrise, sunset, and moon phases. The service writes the file when `status.publish_battery` is true and `conditions.station`, `reserve.latitude`, and `reserve.longitude` are set. The service leaves out a part whose source fails that hour.
 - **`reserve-backups/`:** the site settings that Tesla held before the first reserve change.
 
 Delete `tokens.json` and run `login` again to switch Tesla accounts.

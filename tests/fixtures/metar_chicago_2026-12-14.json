@@ -1,0 +1,1157 @@
+[
+ {
+  "icaoId": "KGYY",
+  "receiptTime": "2026-12-14T17:00:32.701Z",
+  "obsTime": 1797267540,
+  "reportTime": "2026-12-14T16:59:00.000Z",
+  "temp": 1,
+  "dewp": 1,
+  "wdir": 40,
+  "wspd": 12,
+  "visib": 0.63,
+  "altim": 1011.3,
+  "qcField": 0,
+  "wxString": "SN",
+  "metarType": "SPECI",
+  "rawOb": "SPECI KGYY 141659Z 04012KT 5/8SM R30/3500FT SN OVC027 01/01 A2986",
+  "lat": 41.6121,
+  "lon": -87.4091,
+  "elev": 179,
+  "name": "Gary Intl, IN, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2700
+   }
+  ],
+  "fltCat": "LIFR"
+ },
+ {
+  "icaoId": "KRFD",
+  "receiptTime": "2026-12-14T16:58:14.985Z",
+  "obsTime": 1797267240,
+  "reportTime": "2026-12-14T17:00:00.000Z",
+  "temp": 1.1,
+  "dewp": -12.8,
+  "wdir": 30,
+  "wspd": 4,
+  "visib": "10+",
+  "altim": 1013.6,
+  "slp": 1014.4,
+  "qcField": 12,
+  "metarType": "METAR",
+  "rawOb": "METAR KRFD 141654Z 03004KT 10SM OVC100 01/M13 A2993 RMK AO2 SLP144 T00111128 $",
+  "lat": 42.1915,
+  "lon": -89.0876,
+  "elev": 222,
+  "name": "Rockford Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 10000
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KMDW",
+  "receiptTime": "2026-12-14T16:56:29.325Z",
+  "obsTime": 1797267180,
+  "reportTime": "2026-12-14T17:00:00.000Z",
+  "temp": 0.6,
+  "dewp": -0.6,
+  "wdir": 20,
+  "wspd": 11,
+  "wgst": 17,
+  "visib": 0.75,
+  "altim": 1011.9,
+  "slp": 1012.9,
+  "qcField": 12,
+  "wxString": "-SN BR",
+  "precip": 0.005,
+  "metarType": "METAR",
+  "rawOb": "METAR KMDW 141653Z 02011G17KT 3/4SM R04R/3500FT -SN BR FEW006 OVC010 01/M01 A2988 RMK AO2 SNB03 SLP129 P0000 T00061006 $",
+  "lat": 41.7841,
+  "lon": -87.7552,
+  "elev": 186,
+  "name": "Chicago/Midway Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "FEW",
+    "base": 600
+   },
+   {
+    "cover": "OVC",
+    "base": 1000
+   }
+  ],
+  "fltCat": "LIFR"
+ },
+ {
+  "icaoId": "KMKE",
+  "receiptTime": "2026-12-14T16:56:10.088Z",
+  "obsTime": 1797267120,
+  "reportTime": "2026-12-14T17:00:00.000Z",
+  "temp": 2.2,
+  "dewp": -6.1,
+  "wdir": 50,
+  "wspd": 8,
+  "visib": "10+",
+  "altim": 1013,
+  "slp": 1013.7,
+  "qcField": 4,
+  "metarType": "METAR",
+  "rawOb": "METAR KMKE 141652Z 05008KT 10SM OVC100 02/M06 A2991 RMK AO2 SLP137 T00221061",
+  "lat": 42.9549,
+  "lon": -87.9045,
+  "elev": 203,
+  "name": "Milwaukee/Mitchell Intl, WI, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 10000
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KDPA",
+  "receiptTime": "2026-12-14T16:54:12.604Z",
+  "obsTime": 1797267120,
+  "reportTime": "2026-12-14T17:00:00.000Z",
+  "temp": 0.6,
+  "dewp": -7.2,
+  "wdir": 50,
+  "wspd": 6,
+  "visib": "10+",
+  "altim": 1012.3,
+  "slp": 1013.3,
+  "qcField": 12,
+  "metarType": "METAR",
+  "rawOb": "METAR KDPA 141652Z 05006KT 10SM OVC070 01/M07 A2989 RMK AO2 SLP133 T00061072 $",
+  "lat": 41.8964,
+  "lon": -88.2512,
+  "elev": 228,
+  "name": "Dupage Cnty Arpt, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 7000
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KPWK",
+  "receiptTime": "2026-12-14T16:56:11.094Z",
+  "obsTime": 1797267120,
+  "reportTime": "2026-12-14T17:00:00.000Z",
+  "temp": 3.3,
+  "dewp": -6.1,
+  "wdir": 40,
+  "wspd": 11,
+  "visib": "10+",
+  "altim": 1012.6,
+  "slp": 1013,
+  "qcField": 4,
+  "metarType": "METAR",
+  "rawOb": "METAR KPWK 141652Z 04011KT 10SM OVC075 03/M06 A2990 RMK AO2 SLP130 T00331061",
+  "lat": 42.1208,
+  "lon": -87.9048,
+  "elev": 194,
+  "name": "Chicago Exec, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 7500
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KORD",
+  "receiptTime": "2026-12-14T16:54:12.819Z",
+  "obsTime": 1797267060,
+  "reportTime": "2026-12-14T17:00:00.000Z",
+  "temp": 0,
+  "dewp": -1.7,
+  "wdir": 80,
+  "wspd": 11,
+  "visib": 1.25,
+  "altim": 1012.3,
+  "slp": 1012.7,
+  "qcField": 4,
+  "wxString": "-SN BR",
+  "precip": 0.01,
+  "metarType": "METAR",
+  "rawOb": "METAR KORD 141651Z 08011KT 1 1/4SM -SN BR OVC022 00/M02 A2989 RMK AO2 SLP127 P0001 T00001017",
+  "lat": 41.9602,
+  "lon": -87.9316,
+  "elev": 202,
+  "name": "Chicago/O'Hare Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2200
+   }
+  ],
+  "fltCat": "IFR"
+ },
+ {
+  "icaoId": "KUGN",
+  "receiptTime": "2026-12-14T16:54:13.025Z",
+  "obsTime": 1797267060,
+  "reportTime": "2026-12-14T17:00:00.000Z",
+  "temp": 2.8,
+  "dewp": -5,
+  "wdir": 30,
+  "wspd": 11,
+  "visib": "10+",
+  "altim": 1012.3,
+  "slp": 1013.2,
+  "qcField": 4,
+  "metarType": "METAR",
+  "rawOb": "METAR KUGN 141651Z 03011KT 10SM OVC085 03/M05 A2989 RMK AO2 SLP132 T00281050",
+  "lat": 42.4255,
+  "lon": -87.8634,
+  "elev": 217,
+  "name": "Waukegan Rgnl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 8500
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KGYY",
+  "receiptTime": "2026-12-14T16:51:23.007Z",
+  "obsTime": 1797267000,
+  "reportTime": "2026-12-14T16:50:00.000Z",
+  "temp": 2,
+  "dewp": 2,
+  "wdir": 30,
+  "wspd": 7,
+  "wgst": 20,
+  "visib": 1,
+  "altim": 1011.3,
+  "qcField": 0,
+  "wxString": "-SN",
+  "metarType": "SPECI",
+  "rawOb": "SPECI KGYY 141650Z 03007G20KT 1SM R30/5500FT -SN OVC027 02/02 A2986",
+  "lat": 41.6121,
+  "lon": -87.4091,
+  "elev": 179,
+  "name": "Gary Intl, IN, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2700
+   }
+  ],
+  "fltCat": "IFR"
+ },
+ {
+  "icaoId": "KGYY",
+  "receiptTime": "2026-12-14T16:50:46.633Z",
+  "obsTime": 1797266940,
+  "reportTime": "2026-12-14T16:49:00.000Z",
+  "temp": 2,
+  "dewp": 2,
+  "wdir": 30,
+  "wspd": 7,
+  "wgst": 20,
+  "visib": 1,
+  "altim": 1011.3,
+  "qcField": 0,
+  "wxString": "-SN",
+  "metarType": "SPECI",
+  "rawOb": "SPECI KGYY 141649Z 030007G20KT 1SM R30/5500FT -SN OVC027 02/02 A2986",
+  "lat": 41.6121,
+  "lon": -87.4091,
+  "elev": 179,
+  "name": "Gary Intl, IN, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2700
+   }
+  ],
+  "fltCat": "IFR"
+ },
+ {
+  "icaoId": "KMDW",
+  "receiptTime": "2026-12-14T16:52:05.155Z",
+  "obsTime": 1797266880,
+  "reportTime": "2026-12-14T16:48:00.000Z",
+  "temp": 1,
+  "dewp": -1,
+  "wdir": 10,
+  "wspd": 10,
+  "visib": 0.75,
+  "altim": 1011.9,
+  "qcField": 12,
+  "wxString": "-SN BR",
+  "precip": 0.005,
+  "metarType": "SPECI",
+  "rawOb": "SPECI KMDW 141648Z 01010KT 3/4SM R04R/3000FT -SN BR FEW006 OVC012 01/M01 A2988 RMK AO2 SNB03 P0000 $",
+  "lat": 41.7841,
+  "lon": -87.7552,
+  "elev": 186,
+  "name": "Chicago/Midway Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "FEW",
+    "base": 600
+   },
+   {
+    "cover": "OVC",
+    "base": 1200
+   }
+  ],
+  "fltCat": "LIFR"
+ },
+ {
+  "icaoId": "KMDW",
+  "receiptTime": "2026-12-14T16:50:45.496Z",
+  "obsTime": 1797266820,
+  "reportTime": "2026-12-14T16:47:00.000Z",
+  "temp": 1,
+  "dewp": -1,
+  "wdir": 10,
+  "wspd": 9,
+  "visib": 0.5,
+  "altim": 1012.3,
+  "qcField": 12,
+  "wxString": "SN BR",
+  "precip": 0.005,
+  "vertVis": 12,
+  "metarType": "SPECI",
+  "rawOb": "SPECI KMDW 141647Z 01009KT 1/2SM R04R/3000FT SN BR VV012 01/M01 A2989 RMK AO2 SNB03 P0000 $",
+  "lat": 41.7841,
+  "lon": -87.7552,
+  "elev": 186,
+  "name": "Chicago/Midway Intl, IL, US",
+  "cover": "OVX",
+  "clouds": [
+   {
+    "cover": "OVX",
+    "base": 1200
+   }
+  ],
+  "fltCat": "LIFR"
+ },
+ {
+  "icaoId": "KORD",
+  "receiptTime": "2026-12-14T16:50:45.546Z",
+  "obsTime": 1797266820,
+  "reportTime": "2026-12-14T16:47:00.000Z",
+  "temp": 0,
+  "dewp": -2,
+  "wdir": 80,
+  "wspd": 9,
+  "visib": 1.25,
+  "altim": 1012.3,
+  "qcField": 4,
+  "wxString": "-SN BR",
+  "precip": 0.01,
+  "metarType": "SPECI",
+  "rawOb": "SPECI KORD 141647Z 08009KT 1 1/4SM -SN BR OVC022 00/M02 A2989 RMK AO2 P0001",
+  "lat": 41.9602,
+  "lon": -87.9316,
+  "elev": 202,
+  "name": "Chicago/O'Hare Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2200
+   }
+  ],
+  "fltCat": "IFR"
+ },
+ {
+  "icaoId": "KMDW",
+  "receiptTime": "2026-12-14T16:38:07.994Z",
+  "obsTime": 1797266040,
+  "reportTime": "2026-12-14T16:34:00.000Z",
+  "temp": 1.1,
+  "dewp": -1.7,
+  "wdir": 50,
+  "wspd": 12,
+  "visib": 1,
+  "altim": 1012.3,
+  "qcField": 12,
+  "wxString": "-SN",
+  "precip": 0.005,
+  "vertVis": 18,
+  "metarType": "SPECI",
+  "rawOb": "SPECI KMDW 141634Z 05012KT 1SM R04R/5500FT -SN VV018 01/M02 A2989 RMK AO2 SNB03 P0000 T00111017 $",
+  "lat": 41.7841,
+  "lon": -87.7552,
+  "elev": 186,
+  "name": "Chicago/Midway Intl, IL, US",
+  "cover": "OVX",
+  "clouds": [
+   {
+    "cover": "OVX",
+    "base": 1800
+   }
+  ],
+  "fltCat": "IFR"
+ },
+ {
+  "icaoId": "KMDW",
+  "receiptTime": "2026-12-14T16:26:17.148Z",
+  "obsTime": 1797265380,
+  "reportTime": "2026-12-14T16:23:00.000Z",
+  "temp": 1.7,
+  "dewp": -2.8,
+  "wdir": 60,
+  "wspd": 13,
+  "visib": 3,
+  "altim": 1013,
+  "qcField": 12,
+  "wxString": "-SN",
+  "precip": 0.005,
+  "metarType": "SPECI",
+  "rawOb": "SPECI KMDW 141623Z 06013KT 3SM -SN BKN029 OVC036 02/M03 A2991 RMK AO2 SNB03 P0000 T00171028 $",
+  "lat": 41.7841,
+  "lon": -87.7552,
+  "elev": 186,
+  "name": "Chicago/Midway Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "BKN",
+    "base": 2900
+   },
+   {
+    "cover": "OVC",
+    "base": 3600
+   }
+  ],
+  "fltCat": "MVFR"
+ },
+ {
+  "icaoId": "KORD",
+  "receiptTime": "2026-12-14T16:18:07.690Z",
+  "obsTime": 1797264840,
+  "reportTime": "2026-12-14T16:14:00.000Z",
+  "temp": 0.6,
+  "dewp": -2.8,
+  "wdir": 70,
+  "wspd": 11,
+  "visib": 2,
+  "altim": 1013,
+  "qcField": 4,
+  "wxString": "-SN",
+  "precip": 0.005,
+  "metarType": "SPECI",
+  "rawOb": "SPECI KORD 141614Z 07011KT 2SM -SN OVC022 01/M03 A2991 RMK AO2 VIS W-NW 6 P0000 T00061028",
+  "lat": 41.9602,
+  "lon": -87.9316,
+  "elev": 202,
+  "name": "Chicago/O'Hare Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2200
+   }
+  ],
+  "fltCat": "IFR"
+ },
+ {
+  "icaoId": "KGYY",
+  "receiptTime": "2026-12-14T16:10:18.008Z",
+  "obsTime": 1797264480,
+  "reportTime": "2026-12-14T16:08:00.000Z",
+  "temp": 3,
+  "dewp": -2,
+  "wdir": 30,
+  "wspd": 12,
+  "wgst": 20,
+  "visib": 1,
+  "altim": 1013,
+  "qcField": 0,
+  "wxString": "-SN",
+  "metarType": "SPECI",
+  "rawOb": "SPECI KGYY 141608Z 03012G20KT 1SM -SN OVC027 03/M02 A2991",
+  "lat": 41.6121,
+  "lon": -87.4091,
+  "elev": 179,
+  "name": "Gary Intl, IN, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2700
+   }
+  ],
+  "fltCat": "IFR"
+ },
+ {
+  "icaoId": "KORD",
+  "receiptTime": "2026-12-14T16:08:19.190Z",
+  "obsTime": 1797264240,
+  "reportTime": "2026-12-14T16:04:00.000Z",
+  "temp": 0.6,
+  "dewp": -2.8,
+  "wdir": 60,
+  "wspd": 11,
+  "visib": 1.25,
+  "altim": 1013.3,
+  "qcField": 4,
+  "wxString": "-SN",
+  "precip": 0.005,
+  "metarType": "SPECI",
+  "rawOb": "SPECI KORD 141604Z 06011KT 1 1/4SM -SN OVC022 01/M03 A2992 RMK AO2 P0000 T00061028",
+  "lat": 41.9602,
+  "lon": -87.9316,
+  "elev": 202,
+  "name": "Chicago/O'Hare Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2200
+   }
+  ],
+  "fltCat": "IFR"
+ },
+ {
+  "icaoId": "KMDW",
+  "receiptTime": "2026-12-14T16:06:06.826Z",
+  "obsTime": 1797264180,
+  "reportTime": "2026-12-14T16:03:00.000Z",
+  "temp": 2.8,
+  "dewp": -6.1,
+  "wdir": 30,
+  "wspd": 13,
+  "wgst": 25,
+  "visib": 6,
+  "altim": 1013,
+  "qcField": 12,
+  "wxString": "-SN",
+  "precip": 0.005,
+  "metarType": "SPECI",
+  "rawOb": "SPECI KMDW 141603Z 03013G25KT 6SM -SN OVC036 03/M06 A2991 RMK AO2 SNB03 P0000 T00281061 $",
+  "lat": 41.7841,
+  "lon": -87.7552,
+  "elev": 186,
+  "name": "Chicago/Midway Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 3600
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KGYY",
+  "receiptTime": "2026-12-14T16:03:34.552Z",
+  "obsTime": 1797264120,
+  "reportTime": "2026-12-14T16:02:00.000Z",
+  "temp": 3,
+  "dewp": -4,
+  "wdir": 30,
+  "wspd": 13,
+  "wgst": 25,
+  "visib": 2,
+  "altim": 1013,
+  "qcField": 0,
+  "wxString": "-SN",
+  "metarType": "SPECI",
+  "rawOb": "SPECI KGYY 141602Z 03013G25KT 2SM -SN OVC027 03/M04 A2991",
+  "lat": 41.6121,
+  "lon": -87.4091,
+  "elev": 179,
+  "name": "Gary Intl, IN, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2700
+   }
+  ],
+  "fltCat": "IFR"
+ },
+ {
+  "icaoId": "KRFD",
+  "receiptTime": "2026-12-14T15:56:29.741Z",
+  "obsTime": 1797263640,
+  "reportTime": "2026-12-14T16:00:00.000Z",
+  "temp": 0.6,
+  "dewp": -12.2,
+  "wdir": 0,
+  "wspd": 0,
+  "visib": "10+",
+  "altim": 1014.3,
+  "slp": 1014.8,
+  "qcField": 12,
+  "metarType": "METAR",
+  "rawOb": "METAR KRFD 141554Z 00000KT 10SM OVC100 01/M12 A2995 RMK AO2 SLP148 T00061122 $",
+  "lat": 42.1915,
+  "lon": -89.0876,
+  "elev": 222,
+  "name": "Rockford Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 10000
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KMDW",
+  "receiptTime": "2026-12-14T15:56:32.924Z",
+  "obsTime": 1797263580,
+  "reportTime": "2026-12-14T16:00:00.000Z",
+  "temp": 3.3,
+  "dewp": -6.7,
+  "wdir": 40,
+  "wspd": 12,
+  "visib": "10+",
+  "altim": 1013.3,
+  "slp": 1014.2,
+  "qcField": 12,
+  "metarType": "METAR",
+  "rawOb": "METAR KMDW 141553Z 04012KT 10SM OVC044 03/M07 A2992 RMK AO2 SLP142 T00331067 $",
+  "lat": 41.7841,
+  "lon": -87.7552,
+  "elev": 186,
+  "name": "Chicago/Midway Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 4400
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KMKE",
+  "receiptTime": "2026-12-14T15:56:21.608Z",
+  "obsTime": 1797263520,
+  "reportTime": "2026-12-14T16:00:00.000Z",
+  "temp": 0.6,
+  "dewp": -8.3,
+  "wdir": 310,
+  "wspd": 4,
+  "visib": "10+",
+  "altim": 1013.6,
+  "slp": 1014.4,
+  "qcField": 4,
+  "metarType": "METAR",
+  "rawOb": "METAR KMKE 141552Z 31004KT 10SM OVC110 01/M08 A2993 RMK AO2 SLP144 T00061083",
+  "lat": 42.9549,
+  "lon": -87.9045,
+  "elev": 203,
+  "name": "Milwaukee/Mitchell Intl, WI, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 11000
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KDPA",
+  "receiptTime": "2026-12-14T15:54:11.014Z",
+  "obsTime": 1797263520,
+  "reportTime": "2026-12-14T16:00:00.000Z",
+  "temp": 0.6,
+  "dewp": -9.4,
+  "wdir": 0,
+  "wspd": 0,
+  "visib": "10+",
+  "altim": 1013.6,
+  "slp": 1014.5,
+  "qcField": 12,
+  "metarType": "METAR",
+  "rawOb": "METAR KDPA 141552Z 00000KT 10SM OVC065 01/M09 A2993 RMK AO2 SLP145 T00061094 PNO $",
+  "lat": 41.8964,
+  "lon": -88.2512,
+  "elev": 228,
+  "name": "Dupage Cnty Arpt, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 6500
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KPWK",
+  "receiptTime": "2026-12-14T15:56:10.162Z",
+  "obsTime": 1797263520,
+  "reportTime": "2026-12-14T16:00:00.000Z",
+  "temp": 1.1,
+  "dewp": -6.7,
+  "wdir": 350,
+  "wspd": 4,
+  "visib": "10+",
+  "altim": 1014,
+  "slp": 1014.4,
+  "qcField": 4,
+  "metarType": "METAR",
+  "rawOb": "METAR KPWK 141552Z 35004KT 10SM OVC075 01/M07 A2994 RMK AO2 SLP144 T00111067",
+  "lat": 42.1208,
+  "lon": -87.9048,
+  "elev": 194,
+  "name": "Chicago Exec, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 7500
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KORD",
+  "receiptTime": "2026-12-14T15:54:11.112Z",
+  "obsTime": 1797263460,
+  "reportTime": "2026-12-14T16:00:00.000Z",
+  "temp": 0.6,
+  "dewp": -2.8,
+  "wdir": 40,
+  "wspd": 13,
+  "visib": 1.75,
+  "altim": 1013.3,
+  "slp": 1014,
+  "qcField": 4,
+  "wxString": "-SN",
+  "precip": 0.005,
+  "metarType": "METAR",
+  "rawOb": "METAR KORD 141551Z 04013KT 1 3/4SM -SN OVC024 01/M03 A2992 RMK AO2 SNB24 SLP140 P0000 T00061028",
+  "lat": 41.9602,
+  "lon": -87.9316,
+  "elev": 202,
+  "name": "Chicago/O'Hare Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2400
+   }
+  ],
+  "fltCat": "IFR"
+ },
+ {
+  "icaoId": "KUGN",
+  "receiptTime": "2026-12-14T15:54:11.247Z",
+  "obsTime": 1797263460,
+  "reportTime": "2026-12-14T16:00:00.000Z",
+  "temp": 0.6,
+  "dewp": -6.7,
+  "wdir": 350,
+  "wspd": 4,
+  "visib": "10+",
+  "altim": 1013.3,
+  "slp": 1014.4,
+  "qcField": 4,
+  "metarType": "METAR",
+  "rawOb": "METAR KUGN 141551Z 35004KT 10SM OVC100 01/M07 A2992 RMK AO2 SLP144 T00061067",
+  "lat": 42.4255,
+  "lon": -87.8634,
+  "elev": 217,
+  "name": "Waukegan Rgnl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 10000
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KGYY",
+  "receiptTime": "2026-12-14T15:56:28.482Z",
+  "obsTime": 1797263400,
+  "reportTime": "2026-12-14T15:50:00.000Z",
+  "temp": 4,
+  "dewp": -4,
+  "wdir": 30,
+  "wspd": 13,
+  "wgst": 25,
+  "visib": 4,
+  "altim": 1013,
+  "qcField": 0,
+  "wxString": "-SN",
+  "metarType": "SPECI",
+  "rawOb": "SPECI KGYY 141550Z 03013G25KT 4SM -SN OVC050 04/M04 A2991 RMK SNB 50",
+  "lat": 41.6121,
+  "lon": -87.4091,
+  "elev": 179,
+  "name": "Gary Intl, IN, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 5000
+   }
+  ],
+  "fltCat": "MVFR"
+ },
+ {
+  "icaoId": "KORD",
+  "receiptTime": "2026-12-14T15:52:04.494Z",
+  "obsTime": 1797263280,
+  "reportTime": "2026-12-14T15:48:00.000Z",
+  "temp": 1,
+  "dewp": -3,
+  "wdir": 40,
+  "wspd": 14,
+  "visib": 2.5,
+  "altim": 1013.3,
+  "qcField": 4,
+  "wxString": "-SN",
+  "precip": 0.005,
+  "metarType": "SPECI",
+  "rawOb": "SPECI KORD 141548Z 04014KT 2 1/2SM -SN OVC024 01/M03 A2992 RMK AO2 SNB24 P0000",
+  "lat": 41.9602,
+  "lon": -87.9316,
+  "elev": 202,
+  "name": "Chicago/O'Hare Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2400
+   }
+  ],
+  "fltCat": "IFR"
+ },
+ {
+  "icaoId": "KORD",
+  "receiptTime": "2026-12-14T15:44:07.065Z",
+  "obsTime": 1797262860,
+  "reportTime": "2026-12-14T15:41:00.000Z",
+  "temp": 1.1,
+  "dewp": -4.4,
+  "wdir": 20,
+  "wspd": 16,
+  "wgst": 23,
+  "visib": 9,
+  "altim": 1013.3,
+  "qcField": 4,
+  "wxString": "-SN",
+  "precip": 0.005,
+  "metarType": "SPECI",
+  "rawOb": "SPECI KORD 141541Z 02016G23KT 9SM -SN OVC028 01/M04 A2992 RMK AO2 SNB24 P0000 T00111044",
+  "lat": 41.9602,
+  "lon": -87.9316,
+  "elev": 202,
+  "name": "Chicago/O'Hare Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2800
+   }
+  ],
+  "fltCat": "MVFR"
+ },
+ {
+  "icaoId": "KORD",
+  "receiptTime": "2026-12-14T15:28:08.450Z",
+  "obsTime": 1797261900,
+  "reportTime": "2026-12-14T15:25:00.000Z",
+  "temp": 1.1,
+  "dewp": -8.3,
+  "wdir": 360,
+  "wspd": 9,
+  "visib": "10+",
+  "altim": 1013,
+  "qcField": 4,
+  "wxString": "-SN",
+  "precip": 0.005,
+  "metarType": "SPECI",
+  "rawOb": "SPECI KORD 141525Z 36009KT 10SM -SN OVC036 01/M08 A2991 RMK AO2 SNB24 P0000 T00111083",
+  "lat": 41.9602,
+  "lon": -87.9316,
+  "elev": 202,
+  "name": "Chicago/O'Hare Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 3600
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KRFD",
+  "receiptTime": "2026-12-14T14:56:35.633Z",
+  "obsTime": 1797260040,
+  "reportTime": "2026-12-14T15:00:00.000Z",
+  "temp": 0,
+  "dewp": -11.7,
+  "wdir": 0,
+  "wspd": 0,
+  "visib": "10+",
+  "altim": 1014.6,
+  "slp": 1015.3,
+  "qcField": 4,
+  "presTend": -1.2,
+  "metarType": "METAR",
+  "rawOb": "METAR KRFD 141454Z 00000KT 10SM OVC110 00/M12 A2996 RMK AO2 SLP153 T00001117 56012",
+  "lat": 42.1915,
+  "lon": -89.0876,
+  "elev": 222,
+  "name": "Rockford Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 11000
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KMDW",
+  "receiptTime": "2026-12-14T14:56:32.125Z",
+  "obsTime": 1797259980,
+  "reportTime": "2026-12-14T15:00:00.000Z",
+  "temp": 2.8,
+  "dewp": -6.7,
+  "wdir": 30,
+  "wspd": 12,
+  "wgst": 20,
+  "visib": "10+",
+  "altim": 1012.6,
+  "slp": 1013.5,
+  "qcField": 12,
+  "presTend": -2,
+  "metarType": "METAR",
+  "rawOb": "METAR KMDW 141453Z 03012G20KT 10SM BKN070 OVC085 03/M07 A2990 RMK AO2 SLP135 T00281067 58020 $",
+  "lat": 41.7841,
+  "lon": -87.7552,
+  "elev": 186,
+  "name": "Chicago/Midway Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "BKN",
+    "base": 7000
+   },
+   {
+    "cover": "OVC",
+    "base": 8500
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KDPA",
+  "receiptTime": "2026-12-14T14:56:31.243Z",
+  "obsTime": 1797259920,
+  "reportTime": "2026-12-14T15:00:00.000Z",
+  "temp": -0.6,
+  "dewp": -8.9,
+  "wdir": 10,
+  "wspd": 5,
+  "visib": "10+",
+  "altim": 1013.3,
+  "slp": 1014.5,
+  "qcField": 12,
+  "presTend": -1.6,
+  "metarType": "METAR",
+  "rawOb": "METAR KDPA 141452Z 01005KT 10SM OVC044 M01/M09 A2992 RMK AO2 SLP145 6//// T10061089 58016 PNO $",
+  "lat": 41.8964,
+  "lon": -88.2512,
+  "elev": 228,
+  "name": "Dupage Cnty Arpt, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 4400
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KMKE",
+  "receiptTime": "2026-12-14T14:56:20.725Z",
+  "obsTime": 1797259920,
+  "reportTime": "2026-12-14T15:00:00.000Z",
+  "temp": -0.6,
+  "dewp": -9.4,
+  "wdir": 350,
+  "wspd": 3,
+  "visib": "10+",
+  "altim": 1014,
+  "slp": 1014.6,
+  "qcField": 4,
+  "presTend": -1.5,
+  "metarType": "METAR",
+  "rawOb": "METAR KMKE 141452Z 35003KT 10SM OVC110 M01/M09 A2994 RMK AO2 SLP146 T10061094 58015",
+  "lat": 42.9549,
+  "lon": -87.9045,
+  "elev": 203,
+  "name": "Milwaukee/Mitchell Intl, WI, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 11000
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KPWK",
+  "receiptTime": "2026-12-14T14:56:31.325Z",
+  "obsTime": 1797259920,
+  "reportTime": "2026-12-14T15:00:00.000Z",
+  "temp": 0.6,
+  "dewp": -8.3,
+  "wdir": 20,
+  "wspd": 5,
+  "visib": "10+",
+  "altim": 1014,
+  "slp": 1014.3,
+  "qcField": 4,
+  "presTend": -1.7,
+  "metarType": "METAR",
+  "rawOb": "METAR KPWK 141452Z 02005KT 10SM OVC070 01/M08 A2994 RMK AO2 SLP143 T00061083 58017",
+  "lat": 42.1208,
+  "lon": -87.9048,
+  "elev": 194,
+  "name": "Chicago Exec, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 7000
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KORD",
+  "receiptTime": "2026-12-14T14:54:05.121Z",
+  "obsTime": 1797259860,
+  "reportTime": "2026-12-14T15:00:00.000Z",
+  "temp": 0,
+  "dewp": -9.4,
+  "wdir": 340,
+  "wspd": 8,
+  "visib": "10+",
+  "altim": 1013,
+  "slp": 1013.5,
+  "qcField": 4,
+  "presTend": -1.7,
+  "metarType": "METAR",
+  "rawOb": "METAR KORD 141451Z 34008KT 10SM BKN055 OVC080 00/M09 A2991 RMK AO2 SLP135 T00001094 58017",
+  "lat": 41.9602,
+  "lon": -87.9316,
+  "elev": 202,
+  "name": "Chicago/O'Hare Intl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "BKN",
+    "base": 5500
+   },
+   {
+    "cover": "OVC",
+    "base": 8000
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KUGN",
+  "receiptTime": "2026-12-14T14:54:06.139Z",
+  "obsTime": 1797259860,
+  "reportTime": "2026-12-14T15:00:00.000Z",
+  "temp": -0.6,
+  "dewp": -8.3,
+  "wdir": 360,
+  "wspd": 5,
+  "visib": "10+",
+  "altim": 1013.6,
+  "slp": 1014.6,
+  "qcField": 4,
+  "presTend": -1.2,
+  "metarType": "METAR",
+  "rawOb": "METAR KUGN 141451Z 36005KT 10SM OVC100 M01/M08 A2993 RMK AO2 SLP146 T10061083 58012",
+  "lat": 42.4255,
+  "lon": -87.8634,
+  "elev": 217,
+  "name": "Waukegan Rgnl, IL, US",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 10000
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "KGYY",
+  "receiptTime": "2026-12-14T14:52:42.068Z",
+  "obsTime": 1797259800,
+  "reportTime": "2026-12-14T15:00:00.000Z",
+  "temp": 4,
+  "dewp": -4,
+  "wdir": 30,
+  "wspd": 12,
+  "wgst": 22,
+  "visib": "10+",
+  "altim": 1011.9,
+  "qcField": 0,
+  "metarType": "METAR",
+  "rawOb": "METAR KGYY 141450Z 03012G22KT 10SM SCT036 BKN043 BKN050 04/M04 A2988",
+  "lat": 41.6121,
+  "lon": -87.4091,
+  "elev": 179,
+  "name": "Gary Intl, IN, US",
+  "cover": "BKN",
+  "clouds": [
+   {
+    "cover": "SCT",
+    "base": 3600
+   },
+   {
+    "cover": "BKN",
+    "base": 4300
+   },
+   {
+    "cover": "BKN",
+    "base": 5000
+   }
+  ],
+  "fltCat": "VFR"
+ }
+]
