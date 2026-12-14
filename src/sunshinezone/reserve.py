@@ -30,6 +30,12 @@ class ReserveRules:
     streak_days: int = 2
     lead_days: int = 2
     week_dark_days: int = 4
+    # Watts the panels make per W/m2 of forecast sun, measured on clear hours. Zero turns the panel check off.
+    panel_watts_per_wm2: float = 0.0
+    # The check judges only an hour whose forecast sun reaches this, so dawn, dusk and night never count.
+    panel_min_wm2: float = 100.0
+    # Panels below this percent of the expected output mark today dark, such as under snow or a missed overcast.
+    panel_low_pct: float = 25.0
 
     def check(self) -> None:
         values = (self.clear_percent, self.partly_percent, self.dark_percent, self.streak_percent)
@@ -41,6 +47,10 @@ class ReserveRules:
             raise ValueError(f"reserve.horizon_days must be {MIN_HORIZON_DAYS} to {MAX_HORIZON_DAYS}")
         if not self.clear_below_cloud_pct <= self.dark_from_cloud_pct:
             raise ValueError("reserve.clear_below_cloud_pct must not exceed reserve.dark_from_cloud_pct")
+        if self.panel_watts_per_wm2 < 0 or self.panel_min_wm2 <= 0:
+            raise ValueError("reserve.panel_watts_per_wm2 must be 0 or more and reserve.panel_min_wm2 above 0")
+        if not 0 < self.panel_low_pct < 100:
+            raise ValueError("reserve.panel_low_pct must be above 0 and below 100")
 
     def percent(self, kind: str) -> int:
         return {CLEAR: self.clear_percent, PARTLY: self.partly_percent, DARK: self.dark_percent}[kind]
@@ -62,6 +72,20 @@ def classify(day: DayOutlook, rules: ReserveRules) -> str:
     return PARTLY
 
 
+def panels_short(day: DayOutlook, hour_end: int, solar_w: float, rules: ReserveRules) -> str | None:
+    """Name the shortfall when the panels made far less than the forecast sun of the hour that ends at hour_end."""
+    forecast = day.hourly_wm2.get(hour_end)
+    if not rules.panel_watts_per_wm2 or forecast is None or forecast < rules.panel_min_wm2:
+        return None
+    expected = forecast * rules.panel_watts_per_wm2
+    if solar_w >= expected * rules.panel_low_pct / 100:
+        return None
+    return (
+        f"the panels made {solar_w:.0f} W from {hour_end - 1:02d}:00 to {hour_end:02d}:00"
+        f" against {expected:.0f} W expected"
+    )
+
+
 @dataclass(frozen=True)
 class Decision:
     percent: int
@@ -69,11 +93,14 @@ class Decision:
     days: list[tuple[DayOutlook, str]]
 
 
-def choose(outlook: list[DayOutlook], today: date, rules: ReserveRules) -> Decision:
+def choose(outlook: list[DayOutlook], today: date, rules: ReserveRules, panels: str | None = None) -> Decision:
+    """Pick the reserve. A panel shortfall named in panels counts today as dark whatever the forecast says."""
     window = [d for d in outlook if 0 <= (d.day - today).days <= rules.horizon_days]
     if len(window) != rules.horizon_days + 1 or window[0].day != today:
         raise ValueError(f"the forecast must cover {today} and the {rules.horizon_days} days after it")
     days = [(d, classify(d, rules)) for d in window]
+    if panels:
+        days[0] = (days[0][0], DARK)
     today_kind = days[0][1]
 
     run_start, run_len = None, 0
@@ -99,5 +126,5 @@ def choose(outlook: list[DayOutlook], today: date, rules: ReserveRules) -> Decis
             days,
         )
     if today_kind == DARK:
-        return Decision(rules.dark_percent, "today is overcast or wet", days)
+        return Decision(rules.dark_percent, panels or "today is overcast or wet", days)
     return Decision(rules.percent(today_kind), f"today is {today_kind}", days)

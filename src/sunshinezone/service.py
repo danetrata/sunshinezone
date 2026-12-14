@@ -216,6 +216,32 @@ def fetch_outlook(cfg: Config) -> list[weather.DayOutlook]:
     return weather.fetch(rc.latitude, rc.longitude, cfg.timezone, rc.rules.horizon_days + 1)
 
 
+def panel_check(cfg: Config, client: FleetClient, site_id: int, outlook: list[weather.DayOutlook], now: datetime) -> str | None:
+    """Compare the panels' mean output over the last full hour with the forecast sun for that hour."""
+    rules = cfg.reserve.rules
+    today = next((d for d in outlook if d.day == now.date()), None)
+    end = now.replace(minute=0, second=0, microsecond=0)
+    start = end - timedelta(hours=1)
+    if not rules.panel_watts_per_wm2 or today is None or start.date() != end.date():
+        return None
+    if today.hourly_wm2.get(end.hour, 0.0) < rules.panel_min_wm2:
+        return None
+    watts = []
+    for point in client.power_history(site_id, cfg.timezone.key):
+        when = datetime.fromisoformat(point["timestamp"])
+        if start <= when < end and point.get("solar_power") is not None:
+            watts.append(float(point["solar_power"]))
+    # Tesla posts the readings a few minutes late, so a thin hour is skipped rather than judged.
+    if len(watts) < 6:
+        log.info("panels: only %d readings from %s to %s, so the panel check waits", len(watts), f"{start:%H:%M}", f"{end:%H:%M}")
+        return None
+    mean = sum(watts) / len(watts)
+    shortfall = reserve_mod.panels_short(today, end.hour, mean, rules)
+    expected = today.hourly_wm2[end.hour] * rules.panel_watts_per_wm2
+    log.info("panels: %.0f W from %s to %s against %.0f W expected", mean, f"{start:%H:%M}", f"{end:%H:%M}", expected)
+    return shortfall
+
+
 def reserve_once(
     cfg: Config,
     *,
@@ -226,12 +252,18 @@ def reserve_once(
 ) -> ReserveResult:
     now = (now or datetime.now(cfg.timezone)).astimezone(cfg.timezone)
     outlook = outlook if outlook is not None else fetch_outlook(cfg)
-    decision = reserve_mod.choose(outlook, now.date(), cfg.reserve.rules)
     if not push:
+        decision = reserve_mod.choose(outlook, now.date(), cfg.reserve.rules)
         return ReserveResult(decision, None, False, "dry run: nothing was sent to Tesla")
 
     client = client or make_client(cfg)
     site_id = cfg.energy_site_id or only_site_id(client)
+    try:
+        panels = panel_check(cfg, client, site_id, outlook, now)
+    except Exception:
+        log.exception("panel check failed, so the forecast alone sets the reserve")
+        panels = None
+    decision = reserve_mod.choose(outlook, now.date(), cfg.reserve.rules, panels)
     info = client.site_info(site_id)
     current = info.get("backup_reserve_percent")
     if current is None:

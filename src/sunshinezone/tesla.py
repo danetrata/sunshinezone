@@ -142,6 +142,11 @@ class FleetClient:
     def live_status(self, site_id: int) -> dict[str, Any]:
         return (self._call("GET", f"/api/1/energy_sites/{site_id}/live_status") or {}).get("response", {})
 
+    def power_history(self, site_id: int, time_zone: str) -> list[dict[str, Any]]:
+        """Today's power readings in five-minute steps, with solar_power in watts."""
+        path = f"/api/1/energy_sites/{site_id}/calendar_history?kind=power&period=day&time_zone={time_zone}"
+        return ((self._call("GET", path) or {}).get("response") or {}).get("time_series") or []
+
     def set_backup_reserve(self, site_id: int, percent: int) -> Any:
         return self._call("POST", f"/api/1/energy_sites/{site_id}/backup", {"backup_reserve_percent": percent})
 

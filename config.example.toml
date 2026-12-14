@@ -51,6 +51,8 @@ streak_percent = 100
 horizon_days = 7
 # The service lowers the reserve once a day at most, from this local hour on.
 lower_from_hour = 6
+# Panel output in watts per W/m2 of forecast sun, from clear midday hours. Zero turns the panel check off.
+panel_watts_per_wm2 = 0.0
 
 [status]
 # Write the battery, price and forecast files to data/public each hour for a web page to read.

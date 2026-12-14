@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from sunshinezone.config import Config, ReserveConfig, load_reserve
-from sunshinezone.reserve import CLEAR, DARK, PARTLY, ReserveRules, choose, classify
+from sunshinezone.reserve import CLEAR, DARK, PARTLY, ReserveRules, choose, classify, panels_short
 from sunshinezone.service import RESERVE_BACKUP_DIR, reserve_once
 from sunshinezone.weather import DayOutlook, clear_sky_ghi, parse
 
@@ -266,3 +266,101 @@ def test_parse_reads_the_daily_high_and_low():
     (day,) = parse(data)
     assert (day.high_c, day.low_c) == (3.4, -5.0)
     assert parse(one_day([50] * 24, [0] * 24, [0.0] * 24, [0.0] * 24))[0].high_c is None
+
+
+# Checking the panels against the forecast
+
+PANEL_RULES = ReserveRules(panel_watts_per_wm2=12.0)
+
+
+def sunny_partly_week():
+    """A partly cloudy week whose today forecasts 155 W/m2 from 10:00 to 11:00 and 50 W/m2 from 8:00 to 9:00."""
+    days = week(*[PARTLY] * 8)
+    days[0] = DayOutlook(TODAY, 50.0, 0.0, 0.0, 5.0, 70.0, hourly_wm2={9: 50.0, 11: 155.0})
+    return days
+
+
+class PanelClient(FakeClient):
+    def __init__(self, percent, solar_w, readings=12, hour=10):
+        super().__init__(percent)
+        start = datetime(2026, 12, 10, hour, 0, tzinfo=CHICAGO)
+        self.points = [
+            {"timestamp": (start + timedelta(minutes=5 * i)).isoformat(), "solar_power": solar_w} for i in range(readings)
+        ]
+
+    def power_history(self, site_id, time_zone):
+        return self.points
+
+
+@pytest.mark.parametrize(
+    "solar_w, hour_end, short",
+    [
+        (0.0, 11, True),  # snow on the panels gives 0 W against 1860 W expected
+        (464.0, 11, True),  # just under a quarter of the expected output
+        (466.0, 11, False),  # just over a quarter
+        (0.0, 9, False),  # 50 W/m2 is under the 100 W/m2 floor, so the hour is not judged
+        (0.0, 13, False),  # no forecast for the hour
+    ],
+)
+def test_panels_short_needs_real_forecast_sun_and_a_large_shortfall(solar_w, hour_end, short):
+    today = sunny_partly_week()[0]
+    assert bool(panels_short(today, hour_end, solar_w, PANEL_RULES)) is short
+
+
+def test_panel_check_is_off_without_a_panel_size():
+    assert panels_short(sunny_partly_week()[0], 11, 0.0, RULES) is None
+
+
+def test_a_panel_shortfall_makes_today_dark():
+    decision = choose(sunny_partly_week(), TODAY, PANEL_RULES, panels="the panels made 0 W")
+    assert decision.percent == 80 and decision.reason == "the panels made 0 W"
+    assert decision.days[0][1] == DARK
+
+
+def test_a_panel_shortfall_before_a_dark_tomorrow_starts_a_run():
+    days = sunny_partly_week()
+    days[1] = week(*[DARK] * 8)[1]
+    assert choose(days, TODAY, PANEL_RULES, panels="the panels made 0 W").percent == 100
+
+
+def test_covered_panels_raise_the_reserve(tmp_path):
+    cfg = make_config(tmp_path, rules=PANEL_RULES)
+    client = PanelClient(35, solar_w=0.0)
+    result = reserve_once(cfg, push=True, now=at(11), outlook=sunny_partly_week(), client=client)
+    assert client.sent == [80]
+    assert result.decision.reason == "the panels made 0 W from 10:00 to 11:00 against 1860 W expected"
+
+
+def test_working_panels_leave_the_forecast_in_charge(tmp_path):
+    cfg = make_config(tmp_path, rules=PANEL_RULES)
+    client = PanelClient(35, solar_w=1500.0)
+    assert not reserve_once(cfg, push=True, now=at(11), outlook=sunny_partly_week(), client=client).sent
+
+
+def test_a_thin_hour_of_readings_is_not_judged(tmp_path):
+    cfg = make_config(tmp_path, rules=PANEL_RULES)
+    client = PanelClient(35, solar_w=0.0, readings=5)
+    assert not reserve_once(cfg, push=True, now=at(11), outlook=sunny_partly_week(), client=client).sent
+
+
+def test_a_failed_panel_read_falls_back_to_the_forecast(tmp_path):
+    class Broken(FakeClient):
+        def power_history(self, site_id, time_zone):
+            raise TimeoutError("read timed out")
+
+    cfg = make_config(tmp_path, rules=PANEL_RULES)
+    client = Broken(35)
+    result = reserve_once(cfg, push=True, now=at(11), outlook=sunny_partly_week(), client=client)
+    assert result.decision.percent == 35 and client.sent == []
+
+
+def test_parse_keeps_the_hourly_forecast_sun():
+    radiation = [0.0] * 9 + [150.0, 300.0] + [0.0] * 13
+    (day,) = parse(one_day([50] * 24, [0] * 7 + [1] * 10 + [0] * 7, [0.0] * 24, radiation))
+    assert day.hourly_wm2[9] == 150.0 and day.hourly_wm2[10] == 300.0
+
+
+@pytest.mark.parametrize("key, value", [("panel_watts_per_wm2", -1), ("panel_low_pct", 0), ("panel_low_pct", 100), ("panel_min_wm2", 0)])
+def test_config_refuses_bad_panel_values(key, value):
+    with pytest.raises(ValueError):
+        load_reserve({key: value})

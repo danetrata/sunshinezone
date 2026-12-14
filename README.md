@@ -180,6 +180,12 @@ At 100%, the Powerwall stops Self-Powered and Savings use and keeps the charge f
 
 In all other cases the reserve follows today's outlook, with 20% for a clear day and 35% for a partly cloudy day.
 
+With `reserve.panel_watts_per_wm2` set, the service also compares the panels with the forecast at each hourly sync. The service reads the mean solar power of the last full hour from Tesla. The service multiplies the forecast sun for that hour by `panel_watts_per_wm2` to get the expected output.
+
+When the panels make less than `panel_low_pct` of the expected output, the service counts today as overcast or wet, whatever the forecast says. Snow on the panels and an overcast that the forecast missed both cause such a shortfall. The service judges only an hour whose forecast sun reaches `panel_min_wm2`, so dawn and dusk never count. When the Tesla read fails, the forecast alone sets the reserve.
+
+To find `panel_watts_per_wm2`, divide the solar power of a few clear midday hours by the forecast sun of the same hours.
+
 Tesla accepts a reserve from 0% to 80%, or exactly 100%. Tesla cuts any value between to 80%, so the service refuses a configured value between 80 and 100.
 
 The seven-day lookahead keeps charge in the battery before a cloudy run starts, because the panels cannot refill the battery during the run. With grid charging turned off, a higher reserve stops the discharge but adds no charge.
@@ -248,6 +254,9 @@ The bootstrap script writes `config.toml` and `.env` from the two example files.
 | `reserve.horizon_days` | The days after today that the lookahead reads | `7` (default) to `15` |
 | `reserve.streak_days`, `reserve.lead_days` | A run of this many overcast or wet days, starting within `lead_days` of today, selects `streak_percent` | Defaults `2` and `2` |
 | `reserve.week_dark_days` | The count of overcast or wet days in the horizon that selects `streak_percent` | Default `4` |
+| `reserve.panel_watts_per_wm2` | The panel output per W/m2 of forecast sun, which turns on the panel check | Default `0`, which turns the check off |
+| `reserve.panel_min_wm2` | The least forecast sun of an hour that the panel check judges | Default `100` |
+| `reserve.panel_low_pct` | The percent of the expected output under which the panels count today as overcast or wet | Default `25`. The value is above 0 and below 100. |
 | `status.publish_battery` | Whether each hourly sync writes the battery, price and forecast files to `data/public` for a web page | `true` or `false` (default) |
 | `reserve.lower_from_hour` | The local hour from which the service can lower the reserve | Default `6` |
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -26,6 +26,8 @@ class DayOutlook:
     sun_pct: float | None = None
     high_c: float | None = None
     low_c: float | None = None
+    # Forecast solar in W/m2 keyed by the local hour that ends each mean, so 11 holds the mean from 10:00 to 11:00.
+    hourly_wm2: dict[int, float] = field(default_factory=dict, compare=False, hash=False)
 
 
 def fetch(latitude: float, longitude: float, tz: ZoneInfo, days: int) -> list[DayOutlook]:
@@ -76,12 +78,15 @@ def parse(data: dict[str, Any]) -> list[DayOutlook]:
     sun: dict[str, float] = defaultdict(float)
     clear: dict[str, float] = defaultdict(float)
     sun_missing: set[str] = set()
+    hourly_wm2: dict[str, dict[int, float]] = defaultdict(dict)
     rows = zip(hourly["time"], hourly["cloud_cover"], hourly["is_day"], hourly["shortwave_radiation"], hourly["precipitation"])
     for stamp, cloud, is_day, radiation, precipitation in rows:
         day = stamp[:10]
         # Open-Meteo radiation is the mean of the hour before the stamp, so the sun position is taken mid-hour.
         mid = datetime.fromisoformat(stamp).replace(tzinfo=timezone(offset)) - timedelta(minutes=30)
         clear_value = clear_sky_ghi(lat, lon, mid)
+        if radiation is not None:
+            hourly_wm2[day][int(stamp[11:13])] = float(radiation)
         if clear_value > 0:
             clear[day] += clear_value
             if radiation is None:
@@ -113,6 +118,7 @@ def parse(data: dict[str, Any]) -> list[DayOutlook]:
                 sun_pct=sun_pct,
                 high_c=float(highs[i]) if highs[i] is not None else None,
                 low_c=float(lows[i]) if lows[i] is not None else None,
+                hourly_wm2=hourly_wm2.get(day, {}),
             )
         )
     return out
