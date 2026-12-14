@@ -248,7 +248,7 @@ The bootstrap script writes `config.toml` and `.env` from the two example files.
 | `reserve.horizon_days` | The days after today that the lookahead reads | `7` (default) to `15` |
 | `reserve.streak_days`, `reserve.lead_days` | A run of this many overcast or wet days, starting within `lead_days` of today, selects `streak_percent` | Defaults `2` and `2` |
 | `reserve.week_dark_days` | The count of overcast or wet days in the horizon that selects `streak_percent` | Default `4` |
-| `status.publish_battery` | Whether each hourly sync writes the charge and the reserve to `data/public/battery.json` for a web page | `true` or `false` (default) |
+| `status.publish_battery` | Whether each hourly sync writes the battery, price and forecast files to `data/public` for a web page | `true` or `false` (default) |
 | `reserve.lower_from_hour` | The local hour from which the service can lower the reserve | Default `6` |
 
 The environment holds the secrets: `TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, and `PJM_API_KEY`. Each secret can also come from a file named in `<NAME>_FILE`, which suits Docker secrets.
@@ -280,7 +280,10 @@ The service writes these files to the data folder:
 - **`tokens.json`:** the Tesla access and refresh tokens, with mode 0600. Tesla refresh tokens are single use, so the service saves each new token before the service uses the new token.
 - **`state.json`:** the cached day-ahead prices for the last three days, a digest of the last plan sent, and the registered domain.
 - **`backups/`:** the rate plans saved by `setup`, `backup`, and the first `push`, one JSON file each.
-- **`public/battery.json`:** the charge, the reserve, the battery power, and the reading time, written when `status.publish_battery` is true. The folder holds nothing else, so a web server can mount the folder read-only.
+- **`public/`:** the files for a web page, written when `status.publish_battery` is true. The folder holds no tokens, so a web server can mount the folder read-only.
+  - `battery.json` holds the charge, the reserve, the battery power, the grid power, and the reading time.
+  - `prices.json` holds the buy and sell price in cents per kWh for each hour from now until the published prices end.
+  - `forecast.json` holds each day's kind, daylight cloud, solar percent, rain, snow, and high and low in °F, with the reserve and its reason.
 - **`reserve-backups/`:** the site settings that Tesla held before the first reserve change.
 
 Delete `tokens.json` and run `login` again to switch Tesla accounts.

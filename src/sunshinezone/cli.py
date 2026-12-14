@@ -19,7 +19,10 @@ from .http import HttpError
 from .prices import IncompletePrices, normalize_day
 from .service import (
     battery_status,
+    forecast_feed,
+    price_feed,
     publish_battery,
+    write_public,
     day_prices,
     list_backups,
     make_client,
@@ -132,15 +135,15 @@ def cmd_run(cfg, args) -> int:
         log.info("weather reserve is on: %s", cfg.reserve.rules)
     while True:
         now = datetime.now(cfg.timezone)
-        has_tomorrow, failed = False, False
+        has_tomorrow, failed, result = False, False, None
         try:
             result = sync_once(cfg, push=True, now=now)
             has_tomorrow = result.has_tomorrow
         except Exception:
             failed = True
             log.exception("sync failed")
-        reserve_step(cfg, now)
-        battery_step(cfg)
+        reserve_result = reserve_step(cfg, now)
+        publish_step(cfg, now, result, reserve_result)
         wake = next_wake(cfg, now, has_tomorrow, failed)
         log.info("next sync at %s", wake.isoformat(timespec="minutes"))
         time.sleep(max(1.0, (wake - datetime.now(cfg.timezone)).total_seconds()))
@@ -164,25 +167,34 @@ def cmd_reserve(cfg, args) -> int:
     return 0
 
 
-def reserve_step(cfg, now: datetime) -> None:
+def reserve_step(cfg, now: datetime):
     if not cfg.reserve.enabled:
-        return
+        return None
     try:
         result = reserve_once(cfg, push=True, now=now)
         log.info("reserve: %s%% because %s; %s", result.decision.percent, result.decision.reason, result.note)
+        return result
     except Exception:
         log.exception("reserve check failed, so the reserve stays as it is")
+        return None
 
 
-def battery_step(cfg) -> None:
+def publish_step(cfg, now: datetime, sync_result, reserve_result) -> None:
     if not cfg.publish_battery:
         return
     try:
         status = battery_status(cfg)
         publish_battery(cfg, status)
-        log.info("battery: %s%% charged, reserve %s%%", status["percent"], status["reserve"])
+        log.info("battery: %s%% charged, reserve %s%%, grid %s W", status["percent"], status["reserve"], status["grid_w"])
     except Exception:
         log.exception("battery reading failed, so the page keeps the last reading")
+    try:
+        if sync_result is not None:
+            write_public(cfg, "prices.json", price_feed(sync_result))
+        if reserve_result is not None:
+            write_public(cfg, "forecast.json", forecast_feed(reserve_result, now))
+    except Exception:
+        log.exception("writing the price or forecast file failed")
 
 
 def cmd_battery(cfg, args) -> int:

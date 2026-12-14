@@ -24,6 +24,8 @@ class DayOutlook:
     radiation_mj: float | None
     # Forecast solar as a percent of the clear-sky solar for the same hours.
     sun_pct: float | None = None
+    high_c: float | None = None
+    low_c: float | None = None
 
 
 def fetch(latitude: float, longitude: float, tz: ZoneInfo, days: int) -> list[DayOutlook]:
@@ -36,7 +38,7 @@ def fetch(latitude: float, longitude: float, tz: ZoneInfo, days: int) -> list[Da
             "timezone": tz.key,
             "forecast_days": days,
             "hourly": "cloud_cover,is_day,shortwave_radiation,precipitation",
-            "daily": "snowfall_sum,shortwave_radiation_sum",
+            "daily": "snowfall_sum,shortwave_radiation_sum,temperature_2m_max,temperature_2m_min",
         },
     )
     return parse(data)
@@ -92,6 +94,8 @@ def parse(data: dict[str, Any]) -> list[DayOutlook]:
             rain[day] += float(precipitation or 0.0)
 
     daily = data["daily"]
+    highs = daily.get("temperature_2m_max") or [None] * len(daily["time"])
+    lows = daily.get("temperature_2m_min") or [None] * len(daily["time"])
     out = []
     for i, day in enumerate(daily["time"]):
         day_clouds = clouds.get(day)
@@ -107,6 +111,8 @@ def parse(data: dict[str, Any]) -> list[DayOutlook]:
                 snow_cm=float(daily["snowfall_sum"][i] or 0.0),
                 radiation_mj=float(radiation) if radiation is not None else None,
                 sun_pct=sun_pct,
+                high_c=float(highs[i]) if highs[i] is not None else None,
+                low_c=float(lows[i]) if lows[i] is not None else None,
             )
         )
     return out

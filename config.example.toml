@@ -53,5 +53,5 @@ horizon_days = 7
 lower_from_hour = 6
 
 [status]
-# Write data/public/battery.json each hour for a web page to read.
+# Write the battery, price and forecast files to data/public each hour for a web page to read.
 publish_battery = false

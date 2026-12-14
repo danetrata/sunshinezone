@@ -257,3 +257,12 @@ def test_reserve_backups_stay_out_of_the_rate_plan_backups(tmp_path):
     cfg = make_config(tmp_path)
     reserve_once(cfg, push=True, now=at(9), outlook=week(DARK, *[CLEAR] * 7), client=FakeClient(20))
     assert list_backups(cfg) == []
+
+
+def test_parse_reads_the_daily_high_and_low():
+    data = one_day([50] * 24, [0] * 7 + [1] * 10 + [0] * 7, [0.0] * 24, [0.0] * 24)
+    data["daily"]["temperature_2m_max"] = [3.4]
+    data["daily"]["temperature_2m_min"] = [-5.0]
+    (day,) = parse(data)
+    assert (day.high_c, day.low_c) == (3.4, -5.0)
+    assert parse(one_day([50] * 24, [0] * 24, [0.0] * 24, [0.0] * 24))[0].high_c is None

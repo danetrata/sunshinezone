@@ -273,22 +273,74 @@ def battery_status(cfg: Config, client: FleetClient | None = None) -> dict[str, 
         raise RuntimeError("live_status has no percentage_charged")
     reserve = client.site_info(site_id).get("backup_reserve_percent")
     power = live.get("battery_power")
+    grid = live.get("grid_power")
     return {
         "percent": round(float(charge), 1),
         "reserve": int(round(float(reserve))) if reserve is not None else None,
         # Tesla reports discharge as positive power and charge as negative power.
         "battery_w": int(power) if power is not None else None,
+        # Tesla reports power bought from the grid as positive and power sold as negative.
+        "grid_w": int(grid) if grid is not None else None,
         "updated": live.get("timestamp"),
     }
 
 
-def publish_battery(cfg: Config, status: dict[str, Any]) -> Path:
+def write_public(cfg: Config, name: str, payload: dict[str, Any]) -> Path:
     folder = cfg.data_dir / PUBLIC_DIR
     folder.mkdir(parents=True, exist_ok=True)
     os.chmod(folder, 0o755)
-    path = folder / BATTERY_FILE
+    path = folder / name
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(status))
+    tmp.write_text(json.dumps(payload))
     os.chmod(tmp, 0o644)
     os.replace(tmp, path)
     return path
+
+
+def publish_battery(cfg: Config, status: dict[str, Any]) -> Path:
+    return write_public(cfg, BATTERY_FILE, status)
+
+
+def price_feed(result: SyncResult) -> dict[str, Any]:
+    """List the buy and sell prices in cents per kWh for each hour from now until the published prices end."""
+    buy = result.plan["energy_charges"]["Summer"]["rates"]
+    sell = result.plan["sell_tariff"]["energy_charges"]["Summer"]["rates"]
+    start = result.now.replace(minute=0, second=0, microsecond=0)
+    hours = []
+    for i in range(24):
+        hour = start + timedelta(hours=i)
+        # Without tomorrow's prices, the plan repeats today's hours after midnight, so the feed stops there.
+        if hour.date() != start.date() and not result.has_tomorrow:
+            break
+        label = tariff.period_label(hour.hour)
+        if label not in buy:
+            break
+        hours.append({"start": hour.isoformat(), "buy": round(buy[label] * 100, 2), "sell": round(sell[label] * 100, 2)})
+    return {"updated": result.now.isoformat(), "hours": hours}
+
+
+def forecast_feed(result: ReserveResult, now: datetime) -> dict[str, Any]:
+    def number(value: float | None) -> float | None:
+        return round(value) if value is not None else None
+
+    def fahrenheit(celsius: float | None) -> int | None:
+        return round(celsius * 9 / 5 + 32) if celsius is not None else None
+
+    return {
+        "updated": now.isoformat(),
+        "reserve": result.decision.percent,
+        "reason": result.decision.reason,
+        "days": [
+            {
+                "date": day.day.isoformat(),
+                "kind": kind,
+                "cloud": number(day.cloud_pct),
+                "sun": number(day.sun_pct),
+                "rain_mm": round(day.rain_mm, 1),
+                "snow_cm": round(day.snow_cm, 1),
+                "high_f": fahrenheit(day.high_c),
+                "low_f": fahrenheit(day.low_c),
+            }
+            for day, kind in result.decision.days
+        ],
+    }
