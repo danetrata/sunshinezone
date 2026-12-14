@@ -7,8 +7,11 @@ import os
 import secrets
 import time
 import urllib.parse
+from datetime import date, datetime
+from datetime import time as dt_time
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from . import http
 
@@ -146,6 +149,23 @@ class FleetClient:
         """Today's power readings in five-minute steps, with solar_power in watts."""
         path = f"/api/1/energy_sites/{site_id}/calendar_history?kind=power&period=day&time_zone={time_zone}"
         return ((self._call("GET", path) or {}).get("response") or {}).get("time_series") or []
+
+    def _day_history(self, site_id: int, kind: str, time_zone: str, day: date) -> list[dict[str, Any]]:
+        # Without end_date the call returns today, so end_date names the last second of the day asked for.
+        end = datetime.combine(day, dt_time(23, 59, 59), ZoneInfo(time_zone))
+        query = urllib.parse.urlencode(
+            {"kind": kind, "period": "day", "time_zone": time_zone, "end_date": end.isoformat()}
+        )
+        path = f"/api/1/energy_sites/{site_id}/calendar_history?{query}"
+        return ((self._call("GET", path) or {}).get("response") or {}).get("time_series") or []
+
+    def energy_history(self, site_id: int, time_zone: str, day: date) -> list[dict[str, Any]]:
+        """One day of energy flows in five-minute steps, each field in Wh, split by source and destination."""
+        return self._day_history(site_id, "energy", time_zone, day)
+
+    def soe_history(self, site_id: int, time_zone: str, day: date) -> list[dict[str, Any]]:
+        """One day of the Powerwall charge level in fifteen-minute steps, as soe in percent."""
+        return self._day_history(site_id, "soe", time_zone, day)
 
     def set_backup_reserve(self, site_id: int, percent: int) -> Any:
         return self._call("POST", f"/api/1/energy_sites/{site_id}/backup", {"backup_reserve_percent": percent})
