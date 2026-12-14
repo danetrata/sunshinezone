@@ -96,6 +96,7 @@ class Config:
     reserve: ReserveConfig = field(default_factory=ReserveConfig)
     publish_battery: bool = False
     conditions: ConditionsConfig = field(default_factory=ConditionsConfig)
+    publish_graphs: bool = False
 
 
 def load(path: str | None = None) -> Config:
@@ -131,4 +132,5 @@ def load(path: str | None = None) -> Config:
         reserve=load_reserve(raw.get("reserve", {})),
         publish_battery=bool(raw.get("status", {}).get("publish_battery", False)),
         conditions=load_conditions(raw.get("conditions", {})),
+        publish_graphs=bool(raw.get("graphs", {}).get("publish", False)),
     )

@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from . import graphs
 from . import reserve as reserve_mod
 from . import tariff, weather
 from .config import Config, secret
@@ -404,3 +405,72 @@ def forecast_feed(result: ReserveResult, now: datetime) -> dict[str, Any]:
             for day, kind in result.decision.days
         ],
     }
+
+
+def graphs_feed(
+    cfg: Config,
+    day: date,
+    now: datetime,
+    *,
+    client: FleetClient | None = None,
+    source: PriceSource | None = None,
+    state: State | None = None,
+) -> tuple[dict[str, Any], int]:
+    """Fetch one day of energy and charge history and build the graphs feed, with the count of energy points."""
+    client = client or make_client(cfg)
+    site_id = cfg.energy_site_id or only_site_id(client)
+    energy = client.energy_history(site_id, cfg.timezone.key, day)
+    soe = client.soe_history(site_id, cfg.timezone.key, day)
+    state = state or State(cfg.data_dir / "state.json")
+    try:
+        supply = day_prices(source or make_source(cfg), state, day, cfg) or {}
+    except Exception:
+        log.warning("no prices for %s, so the graphs feed has none", day, exc_info=True)
+        supply = {}
+    buy, sell = graphs.hourly_prices(
+        supply,
+        retail_adder_cents=cfg.retail_adder_cents,
+        sell_mode=cfg.sell_mode,
+        sell_adder_cents=cfg.sell_adder_cents,
+        supply_adjustment_cents=cfg.supply_adjustment_cents,
+    )
+    feed = graphs.build(energy, soe, buy, sell, day, cfg.timezone, now)
+    return feed, graphs.points_in_day(energy, day, cfg.timezone)
+
+
+# The first try at yesterday waits for this local hour, so Tesla has posted the last steps of the day.
+GRAPHS_FROM_HOUR = 1
+# A day with fewer energy points than steps gets one more try at the next sync.
+GRAPHS_TRIES = 2
+
+
+def publish_graphs(
+    cfg: Config,
+    now: datetime,
+    *,
+    client: FleetClient | None = None,
+    source: PriceSource | None = None,
+) -> str:
+    """Write yesterday's graphs feed once a day, and return a note for the log."""
+    path = cfg.data_dir / PUBLIC_DIR / graphs.GRAPHS_FILE
+    if (cfg.data_dir / graphs.OFF_SWITCH).exists():
+        if path.exists():
+            path.unlink()
+            return f"{graphs.OFF_SWITCH} exists, so {graphs.GRAPHS_FILE} was removed"
+        return f"{graphs.OFF_SWITCH} exists, so nothing was written"
+    now = now.astimezone(cfg.timezone)
+    if now.hour < GRAPHS_FROM_HOUR:
+        return f"yesterday waits until {GRAPHS_FROM_HOUR:02d}:00"
+    day = now.date() - timedelta(days=1)
+    state = State(cfg.data_dir / "state.json")
+    record = state.data.get("graphs") or {}
+    same_day = record.get("date") == day.isoformat()
+    if same_day and path.exists() and (record.get("complete") or record.get("tries", 0) >= GRAPHS_TRIES):
+        return f"{day} is already written"
+    tries = record.get("tries", 0) + 1 if same_day else 1
+    feed, points = graphs_feed(cfg, day, now, client=client, source=source, state=state)
+    steps = graphs.step_count(day, cfg.timezone)
+    write_public(cfg, graphs.GRAPHS_FILE, feed)
+    state.data["graphs"] = {"date": day.isoformat(), "tries": tries, "complete": points >= steps}
+    state.save()
+    return f"wrote {day} with {points} of {steps} steps"

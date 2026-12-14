@@ -64,3 +64,8 @@ publish_battery = false
 
 # The airports for the nearby observations, each with the name the page shows.
 # nearby = [["KORD", "O'Hare"], ["KMKE", "Milwaukee"], ["KGYY", "Gary"]]
+
+[graphs]
+# Write yesterday's energy graphs to data/public/graphs.json once a day after 01:00. Off by default.
+# A file named graphs.off in the data folder stops the writes and removes graphs.json, with no restart.
+publish = false

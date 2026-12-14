@@ -8,7 +8,7 @@ import logging
 import sys
 import time
 import urllib.parse
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from pathlib import Path
 
@@ -21,6 +21,8 @@ from .prices import IncompletePrices, normalize_day
 from .service import (
     battery_status,
     forecast_feed,
+    graphs_feed,
+    publish_graphs,
     price_feed,
     publish_battery,
     write_public,
@@ -183,8 +185,16 @@ def reserve_step(cfg, now: datetime):
 
 
 def publish_step(cfg, now: datetime, sync_result, reserve_result) -> None:
-    if not cfg.publish_battery:
-        return
+    if cfg.publish_battery:
+        publish_page_feeds(cfg, now, sync_result, reserve_result)
+    if cfg.publish_graphs:
+        try:
+            log.info("graphs: %s", publish_graphs(cfg, now))
+        except Exception:
+            log.exception("writing the graphs file failed, so the page keeps the last file")
+
+
+def publish_page_feeds(cfg, now: datetime, sync_result, reserve_result) -> None:
     try:
         status = battery_status(cfg)
         publish_battery(cfg, status)
@@ -218,6 +228,15 @@ def cmd_conditions(cfg, args) -> int:
     feed = conditions_mod.build(
         cfg.reserve.latitude, cfg.reserve.longitude, cfg.timezone, cfg.conditions.station, cfg.conditions.nearby, now, NWS_CACHE
     )
+    print(json.dumps(feed, indent=2))
+    return 0
+
+
+def cmd_graphs(cfg, args) -> int:
+    now = datetime.now(cfg.timezone)
+    day = args.day or now.date() - timedelta(days=1)
+    # graphs_feed never saves the price cache, so the command writes nothing.
+    feed, _ = graphs_feed(cfg, day, now)
     print(json.dumps(feed, indent=2))
     return 0
 
@@ -403,6 +422,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("battery", help="print the Powerwall charge and reserve")
     p.add_argument("--publish", action="store_true", help="also write data/public/battery.json for the web page")
     p.set_defaults(func=cmd_battery)
+
+    p = sub.add_parser("graphs", help="print the graphs file for one day without writing it")
+    p.add_argument("--day", type=date.fromisoformat, help="the local day as YYYY-MM-DD, yesterday by default")
+    p.set_defaults(func=cmd_graphs)
 
     sub.add_parser("conditions", help="print the conditions file the web page reads").set_defaults(func=cmd_conditions)
     sub.add_parser("run", help="sync every hour until stopped").set_defaults(func=cmd_run)

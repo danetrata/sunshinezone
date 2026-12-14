@@ -263,6 +263,7 @@ The bootstrap script writes `config.toml` and `.env` from the two example files.
 | `reserve.lower_from_hour` | The local hour from which the service can lower the reserve | Default `6` |
 | `conditions.station` | The airport whose reports give the current conditions on the web page, which turns on `conditions.json` | An ICAO code such as `"KMDW"`. Unset by default. |
 | `conditions.nearby` | The airports for the nearby observations, each with the name the page shows | Pairs such as `[["KMKE", "Milwaukee"]]`. Empty by default. |
+| `graphs.publish` | Whether the hourly sync writes yesterday's 5-minute energy graphs to `data/public/graphs.json` | `true` or `false` (default) |
 
 The environment holds the secrets: `TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, and `PJM_API_KEY`. Each secret can also come from a file named in `<NAME>_FILE`, which suits Docker secrets.
 
@@ -285,6 +286,7 @@ The environment holds the secrets: `TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`, and
 | `restore [FILE]` | Sends a saved rate plan back to Tesla, or lists the saved plans when `FILE` is left out |
 | `battery [--publish]` | Prints the Powerwall charge and reserve. `--publish` also writes `data/public/battery.json`. |
 | `conditions` | Prints the conditions file that the hourly sync writes for the web page |
+| `graphs [--day YYYY-MM-DD]` | Prints the graphs file for one day, yesterday by default, and writes nothing |
 | `reserve [--push]` | Prints the outlook for each day and the reserve the service chooses. `--push` sends the reserve to Tesla. |
 
 ## Files the service keeps
@@ -299,6 +301,7 @@ The service writes these files to the data folder:
   - `prices.json` holds the buy and sell price in cents per kWh for each hour from now until the published prices end.
   - `forecast.json` holds each day's kind, daylight cloud, solar percent, rain, snow, and high and low in °F, with the reserve and its reason.
   - `conditions.json` holds the latest airport report, the nearby airport reports, the next four National Weather Service forecast periods, and the sunrise, sunset, and moon phases. The service writes the file when `status.publish_battery` is true and `conditions.station`, `reserve.latitude`, and `reserve.longitude` are set. The service leaves out a part whose source fails that hour.
+  - `graphs.json` holds yesterday's energy flows in kW at 5-minute steps and the charge level at 15-minute steps. The file also holds the day totals in kWh and the hourly buy and sell prices. The service writes the file once a day after 01:00 when `graphs.publish` is true. While a file named `graphs.off` exists in the data folder, the service writes no graphs and removes `graphs.json`.
 - **`reserve-backups/`:** the site settings that Tesla held before the first reserve change.
 
 Delete `tokens.json` and run `login` again to switch Tesla accounts.
