@@ -219,30 +219,34 @@ def test_config_accepts_eighty_and_one_hundred():
 
 # Sending the reserve
 
+def no_wait(seconds):
+    pass
+
+
 def at(hour):
     return datetime(2026, 12, 10, hour, 2, tzinfo=CHICAGO)
 
 
 def test_raise_is_sent_at_any_hour_and_backs_up_first(tmp_path):
     cfg, client = make_config(tmp_path), FakeClient(20)
-    result = reserve_once(cfg, push=True, now=at(2), outlook=week(DARK, *[CLEAR] * 7), client=client)
+    result = reserve_once(cfg, push=True, now=at(2), outlook=week(DARK, *[CLEAR] * 7), client=client, wait=no_wait)
     assert result.sent and client.sent == [80]
     assert len(list((tmp_path / RESERVE_BACKUP_DIR).glob("*.json"))) == 1
 
 
 def test_matching_reserve_sends_nothing(tmp_path):
     cfg, client = make_config(tmp_path), FakeClient(80)
-    reserve_once(cfg, push=True, now=at(9), outlook=week(DARK, *[CLEAR] * 7), client=client)
+    reserve_once(cfg, push=True, now=at(9), outlook=week(DARK, *[CLEAR] * 7), client=client, wait=no_wait)
     assert client.sent == []
 
 
 def test_lowering_waits_for_the_morning_then_happens_once_a_day(tmp_path):
     cfg, client = make_config(tmp_path), FakeClient(90)
     clear = week(*[CLEAR] * 8)
-    assert not reserve_once(cfg, push=True, now=at(5), outlook=clear, client=client).sent
-    assert reserve_once(cfg, push=True, now=at(6), outlook=clear, client=client).sent
+    assert not reserve_once(cfg, push=True, now=at(5), outlook=clear, client=client, wait=no_wait).sent
+    assert reserve_once(cfg, push=True, now=at(6), outlook=clear, client=client, wait=no_wait).sent
     client.percent = 90
-    assert not reserve_once(cfg, push=True, now=at(9), outlook=clear, client=client).sent
+    assert not reserve_once(cfg, push=True, now=at(9), outlook=clear, client=client, wait=no_wait).sent
     assert client.sent == [20]
 
 
@@ -255,7 +259,7 @@ def test_reserve_backups_stay_out_of_the_rate_plan_backups(tmp_path):
     from sunshinezone.service import list_backups
 
     cfg = make_config(tmp_path)
-    reserve_once(cfg, push=True, now=at(9), outlook=week(DARK, *[CLEAR] * 7), client=FakeClient(20))
+    reserve_once(cfg, push=True, now=at(9), outlook=week(DARK, *[CLEAR] * 7), client=FakeClient(20), wait=no_wait)
     assert list_backups(cfg) == []
 
 
@@ -326,7 +330,7 @@ def test_a_panel_shortfall_before_a_dark_tomorrow_starts_a_run():
 def test_covered_panels_raise_the_reserve(tmp_path):
     cfg = make_config(tmp_path, rules=PANEL_RULES)
     client = PanelClient(35, solar_w=0.0)
-    result = reserve_once(cfg, push=True, now=at(11), outlook=sunny_partly_week(), client=client)
+    result = reserve_once(cfg, push=True, now=at(11), outlook=sunny_partly_week(), client=client, wait=no_wait)
     assert client.sent == [80]
     assert result.decision.reason == "the panels made 0 W from 10:00 to 11:00 against 1860 W expected"
 
@@ -334,13 +338,13 @@ def test_covered_panels_raise_the_reserve(tmp_path):
 def test_working_panels_leave_the_forecast_in_charge(tmp_path):
     cfg = make_config(tmp_path, rules=PANEL_RULES)
     client = PanelClient(35, solar_w=1500.0)
-    assert not reserve_once(cfg, push=True, now=at(11), outlook=sunny_partly_week(), client=client).sent
+    assert not reserve_once(cfg, push=True, now=at(11), outlook=sunny_partly_week(), client=client, wait=no_wait).sent
 
 
 def test_a_thin_hour_of_readings_is_not_judged(tmp_path):
     cfg = make_config(tmp_path, rules=PANEL_RULES)
     client = PanelClient(35, solar_w=0.0, readings=5)
-    assert not reserve_once(cfg, push=True, now=at(11), outlook=sunny_partly_week(), client=client).sent
+    assert not reserve_once(cfg, push=True, now=at(11), outlook=sunny_partly_week(), client=client, wait=no_wait).sent
 
 
 def test_a_failed_panel_read_falls_back_to_the_forecast(tmp_path):
@@ -350,7 +354,7 @@ def test_a_failed_panel_read_falls_back_to_the_forecast(tmp_path):
 
     cfg = make_config(tmp_path, rules=PANEL_RULES)
     client = Broken(35)
-    result = reserve_once(cfg, push=True, now=at(11), outlook=sunny_partly_week(), client=client)
+    result = reserve_once(cfg, push=True, now=at(11), outlook=sunny_partly_week(), client=client, wait=no_wait)
     assert result.decision.percent == 35 and client.sent == []
 
 
@@ -364,3 +368,38 @@ def test_parse_keeps_the_hourly_forecast_sun():
 def test_config_refuses_bad_panel_values(key, value):
     with pytest.raises(ValueError):
         load_reserve({key: value})
+
+
+# Reading the reserve back
+
+class DroppingClient(FakeClient):
+    """Answers each set but drops the first `drops` of them, as Tesla did once on 14 Dec 2026."""
+
+    def __init__(self, percent, drops):
+        super().__init__(percent)
+        self.drops = drops
+
+    def set_backup_reserve(self, site_id, percent):
+        self.sent.append(percent)
+        if self.drops:
+            self.drops -= 1
+        else:
+            self.percent = percent
+
+
+def test_a_dropped_set_is_sent_again(tmp_path):
+    cfg, client = make_config(tmp_path), DroppingClient(35, drops=1)
+    waits = []
+    result = reserve_once(cfg, push=True, now=at(9), outlook=week(DARK, *[CLEAR] * 7), client=client, wait=waits.append)
+    assert result.sent and client.sent == [80, 80] and client.percent == 80
+    assert waits == [5.0, 5.0]
+
+
+def test_two_dropped_sets_record_nothing(tmp_path):
+    cfg, client = make_config(tmp_path), DroppingClient(90, drops=2)
+    result = reserve_once(cfg, push=True, now=at(9), outlook=week(*[CLEAR] * 8), client=client, wait=no_wait)
+    assert not result.sent and client.sent == [20, 20]
+    assert result.note == "Tesla kept 90% after two sets of 20%"
+    # The lowering did not take, so the next sync can lower again.
+    client.drops = 0
+    assert reserve_once(cfg, push=True, now=at(10), outlook=week(*[CLEAR] * 8), client=client, wait=no_wait).sent

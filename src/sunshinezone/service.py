@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import os
+import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -242,6 +243,28 @@ def panel_check(cfg: Config, client: FleetClient, site_id: int, outlook: list[we
     return shortfall
 
 
+# Tesla shows a new reserve in site_info within 5 seconds of a set that took.
+READ_BACK_SECONDS = 5.0
+
+
+def held_reserve(client: FleetClient, site_id: int) -> int | None:
+    value = client.site_info(site_id).get("backup_reserve_percent")
+    return int(round(float(value))) if value is not None else None
+
+
+def set_and_confirm(client: FleetClient, site_id: int, percent: int, wait=time.sleep) -> int | None:
+    """Set the reserve, read the reserve back, and send the set once more when Tesla still holds another value."""
+    held = None
+    for attempt in (1, 2):
+        client.set_backup_reserve(site_id, percent)
+        wait(READ_BACK_SECONDS)
+        held = held_reserve(client, site_id)
+        if held == percent:
+            return held
+        log.warning("set %s%% on attempt %d, but Tesla still holds %s%%", percent, attempt, held)
+    return held
+
+
 def reserve_once(
     cfg: Config,
     *,
@@ -249,6 +272,7 @@ def reserve_once(
     now: datetime | None = None,
     outlook: list[weather.DayOutlook] | None = None,
     client: FleetClient | None = None,
+    wait=time.sleep,
 ) -> ReserveResult:
     now = (now or datetime.now(cfg.timezone)).astimezone(cfg.timezone)
     outlook = outlook if outlook is not None else fetch_outlook(cfg)
@@ -287,7 +311,11 @@ def reserve_once(
         path.write_text(json.dumps(info, indent=2))
         log.info("saved the site settings Tesla held before the first reserve change to %s", path)
 
-    client.set_backup_reserve(site_id, decision.percent)
+    held = set_and_confirm(client, site_id, decision.percent, wait)
+    if held != decision.percent:
+        # The next sync sees the old value and tries again, so nothing is recorded as sent.
+        log.error("Tesla kept the reserve at %s%% after two sets of %s%%", held, decision.percent)
+        return ReserveResult(decision, current, False, f"Tesla kept {held}% after two sets of {decision.percent}%")
     state.data["reserve"] = {"percent": decision.percent, "set_at": now.isoformat(), "reason": decision.reason}
     if lowering:
         state.data["reserve_lowered_on"] = today

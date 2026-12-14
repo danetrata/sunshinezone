@@ -192,6 +192,8 @@ The seven-day lookahead keeps charge in the battery before a cloudy run starts, 
 
 The service raises the reserve at any hourly sync. The service lowers the reserve once a day at most, from `reserve.lower_from_hour` on, so the reserve does not move with each forecast update. Before the first change, the service saves the site settings that Tesla holds into `data/reserve-backups/`. While `reserve.enabled` is true, the service replaces a reserve you set in the Tesla app at the next sync.
 
+After each set, the service reads the reserve back from Tesla. When Tesla still holds another value, the service sends the set once more. After two failed sets, the next sync tries again.
+
 Check the choice without a send:
 
 ```bash
